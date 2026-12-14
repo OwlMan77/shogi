@@ -149,7 +149,7 @@ export default function Review() {
       </Canvas>
 
       <header className="hud top">
-        <h1>Shogi Tactics</h1>
+        <h1>Shogi</h1>
         <p>Model review. Pick a piece, click a red square to send it there, drag to orbit.</p>
       </header>
 

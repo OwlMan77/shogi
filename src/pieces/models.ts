@@ -74,7 +74,7 @@ const PROMOTED_KEY: Partial<Record<PieceId, ModelKey>> = {
 const urlsOf = (keys: ModelKey[]) => keys.map((k) => MODELS[k]?.base).filter((url): url is string => !!url)
 
 /** Models on the board when a game starts. The loading screen waits for these. */
-export const startingModelUrls = () => urlsOf(Object.values(BASE_KEY))
+export const startingModels = () => Object.values(BASE_KEY).map((k) => MODELS[k]).filter((e): e is ModelFiles => !!e?.base)
 /** Models that only appear once a piece promotes; they can load while the game is being played. */
 export const promotedModelUrls = () => urlsOf(Object.values(PROMOTED_KEY))
 
@@ -84,7 +84,7 @@ export const promotedModelUrls = () => urlsOf(Object.values(PROMOTED_KEY))
  * Call this before the first piece renders.
  */
 export async function fetchStartingModels(onProgress: (fraction: number) => void): Promise<void> {
-  const entries = Object.values(BASE_KEY).map((k) => MODELS[k]).filter((e): e is ModelFiles => !!e?.base)
+  const entries = startingModels()
   const fractions = entries.map(() => 0)
   const report = () => onProgress(fractions.reduce((sum, f) => sum + f, 0) / (fractions.length || 1))
   await Promise.all(entries.map(async (entry, i) => {

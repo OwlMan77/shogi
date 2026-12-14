@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import { PIECE_BY_ID, now, pieceInfo } from './pieces/data'
 import type { PieceId, Side } from './pieces/data'
 import { Piece, moveTiming } from './pieces/Piece'
-import { StartingModelsReady } from './pieces/Preload'
+import { AfterFrames, StartingModelsReady } from './pieces/Preload'
 import { Battlefield } from './scene/Battlefield'
 import { chooseAction } from './game/ai'
 import type { Action } from './game/ai'
@@ -93,9 +93,14 @@ function Hand({ game, side, selection, enabled, onPick }: { game: GameState; sid
   )
 }
 
-/** onReady fires once the starting models are parsed and the armies can be drawn. */
+/** How many frames the full board is drawn, unseen, before onReady: covers shader compiles and texture uploads. */
+const SETTLE_FRAMES = 4
+
+/** onReady fires once both armies are on the board and have been drawn, so the scene can be revealed whole. */
 export default function Game({ onReady }: { onReady?: () => void }) {
   const [game, setGame] = useState<GameState>(firstGame)
+  // Pieces stay off the board until every starting model is ready, so they all arrive in one frame.
+  const [armiesLoaded, setArmiesLoaded] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
   const [pending, setPending] = useState<{ uid: number; col: number; row: number } | null>(null)
   const [fallen, setFallen] = useState<Fallen[]>([])
@@ -181,9 +186,10 @@ export default function Game({ onReady }: { onReady?: () => void }) {
     <div className="app">
       <Canvas shadows camera={CAMERA} dpr={[1, 1.75]}>
         <Battlefield />
-        {onReady && <Suspense fallback={null}><StartingModelsReady onReady={onReady} /></Suspense>}
+        {!armiesLoaded && <Suspense fallback={null}><StartingModelsReady onReady={() => setArmiesLoaded(true)} /></Suspense>}
+        {armiesLoaded && onReady && <AfterFrames count={SETTLE_FRAMES} onDone={onReady} />}
         <Targets squares={pending ? [] : targets} unit={selectedUnit} units={game.units} onPick={pickSquare} />
-        {game.units.filter((u) => !u.inHand).map((u) => (
+        {armiesLoaded && game.units.filter((u) => !u.inHand).map((u) => (
           <Piece
             key={u.uid}
             id={u.id}
@@ -204,7 +210,7 @@ export default function Game({ onReady }: { onReady?: () => void }) {
 
       <header className="hud top">
         <div>
-          <h1>Shogi Tactics</h1>
+          <h1>Shogi</h1>
           <p className={`status ${game.winner ?? game.turn}`} role="status">{status}</p>
         </div>
         <div className="actions">

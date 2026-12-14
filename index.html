@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shogi Tactics</title>
+    <title>Shogi</title>
     <!-- The loading screen is plain HTML and CSS so it paints before any script has arrived. -->
     <style>
       html { background: #1b1c21; }
@@ -14,7 +14,7 @@
         background: radial-gradient(ellipse at 50% 35%, #2b2d36 0%, #1b1c21 70%);
         color: #f1ebdd; text-align: center;
         font-family: Inter, 'Segoe UI', system-ui, sans-serif;
-        transition: opacity 0.45s ease;
+        transition: opacity 0.9s ease;
       }
       #loading.done { opacity: 0; pointer-events: none; }
       .loading-box { width: min(360px, 100%); }
@@ -46,7 +46,7 @@
     <div id="loading">
       <div class="loading-box">
         <div class="loading-kanji" lang="ja" aria-hidden="true">将棋</div>
-        <h1>Shogi Tactics</h1>
+        <h1>Shogi</h1>
         <div class="loading-bar wait" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
           <span></span>
         </div>

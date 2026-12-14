@@ -19,7 +19,8 @@ export function loadingProgress(fraction: number, message: string) {
 export function loadingDone() {
   if (!screen) return
   screen.classList.add('done')
-  window.setTimeout(() => screen.remove(), 500)
+  // Matches the opacity transition on #loading in index.html, with a little slack.
+  window.setTimeout(() => screen.remove(), 1100)
 }
 
 export function loadingFailed(message: string) {

@@ -12,14 +12,14 @@ const review = new URLSearchParams(location.search).has('review')
 const root = createRoot(document.getElementById('root')!)
 
 if (review) {
-  loadingDone()
+  document.getElementById('loading')?.remove()
   root.render(<StrictMode><Review /></StrictMode>)
 } else {
-  // The armies are on screen: give them two frames to be drawn, then lift the loading screen.
-  const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  // The whole battlefield has been drawn behind the loading screen: fade through to it.
+  const ready = () => {
     loadingDone()
-    window.setTimeout(preloadPromotedModels, 1000)
-  }))
+    window.setTimeout(preloadPromotedModels, 1500)
+  }
   fetchStartingModels((fraction) => loadingProgress(fraction, `Gathering the armies… ${Math.round(fraction * 100)}%`))
     .then(() => {
       loadingProgress(1, 'Preparing the battlefield…')

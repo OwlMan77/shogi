@@ -25,6 +25,18 @@ const Q1 = new THREE.Quaternion()
 const Q2 = new THREE.Quaternion()
 
 /**
+ * Every file a model needs, suspending until all are loaded. The preloader calls this
+ * too, so that it warms exactly the cache entries a figure will ask for. That includes
+ * the clip list when it is empty, which still suspends the first time it is requested.
+ */
+export function useModelFiles(files: ModelFiles) {
+  const base = useGLTF(files.base)
+  const extraAnims = ANIMS.filter((a) => files.clips[a])
+  const extras = useGLTF(extraAnims.map((a) => files.clips[a]!))
+  return { base, extraAnims, extras }
+}
+
+/**
  * A sculpted character loaded from a .glb file. Skeletal clips are matched to
  * idle / walk / attack by name; any state without a clip (and any unrigged
  * model, such as a chariot) gets a simple whole-body motion instead.
@@ -32,9 +44,7 @@ const Q2 = new THREE.Quaternion()
 export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: FigureProps & { modelKey: ModelKey; files: ModelFiles }) {
   const tuning = MODEL_TUNING[modelKey]
   const yaw = tuning.yaw ?? DEFAULT_YAW
-  const base = useGLTF(files.base)
-  const extraAnims = ANIMS.filter((a) => files.clips[a])
-  const extras = useGLTF(extraAnims.map((a) => files.clips[a]!))
+  const { base, extraAnims, extras } = useModelFiles(files)
 
   // Each piece gets its own skeleton, scaled to its standing height with feet on the square.
   const { scene, scale, offset, mount } = useMemo(() => {

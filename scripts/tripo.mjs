@@ -1,4 +1,4 @@
-// Generate the Shogi Tactics cast with the Tripo API.
+// Generate the Shogi cast with the Tripo API.
 //
 //   node scripts/tripo.mjs balance
 //   node scripts/tripo.mjs make pawn king ...     (or: make all)
