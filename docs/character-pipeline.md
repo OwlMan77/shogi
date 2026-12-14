@@ -24,6 +24,21 @@ Tripo models come out facing +X or -Z rather than +Z, which is why `DEFAULT_YAW`
 per-model `yaw` exist in `src/pieces/models.ts`. Humanoids are generated empty-handed in an
 A-pose; the game puts the weapon in the `R_Hand` bone.
 
+## Shrinking models for the web
+
+Tripo exports are 3.5-7.5 MB each, almost all of it three 2048px textures. After adding or
+regenerating a model, run:
+
+```
+npm run optimize-models
+```
+
+`scripts/optimize-models.mjs` (glTF Transform) rewrites each file in `src/assets/models/` in
+place: textures to 1024px WebP, redundant animation keyframes dropped, geometry and animation
+Meshopt-compressed. That takes a model to roughly 0.4-0.9 MB. Files already compressed are
+skipped, so the lossy texture step never runs twice on one file. The unoptimized originals of
+the first cast are in git history, before the commit that introduced this script.
+
 ## Promoted variants and team colours
 
 The gold-promoted pieces (`silver-promoted`, `lance-promoted`, `pawn-promoted`,
