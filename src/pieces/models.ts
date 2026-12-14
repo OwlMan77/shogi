@@ -24,6 +24,9 @@ export interface ModelFiles {
 /** Tripo exports models facing +X; the board's forward is +Z. */
 export const DEFAULT_YAW = -Math.PI / 2
 
+/** Models are also shrunk, if needed, so their longest side fits this many squares. */
+export const MAX_FOOTPRINT = 1.05
+
 /** The part of Tripo's slash preset, in seconds, where the strike actually happens. */
 export const ATTACK_WINDOW: [number, number] = [0.7, 2.7]
 
@@ -43,9 +46,9 @@ export const MODEL_TUNING: Record<ModelKey, { height: number; yaw?: number; weap
   'pawn-promoted': { height: 0.76, weapon: 'short' },
   knight: { height: 0.85 },
   'knight-promoted': { height: 0.85 },
-  'dragon-horse': { height: 0.95 },
+  'dragon-horse': { height: 0.95, yaw: Math.PI },
   rook: { height: 0.8 },
-  'dragon-king': { height: 1.15 },
+  'dragon-king': { height: 1.15, yaw: Math.PI },
 }
 
 const found = import.meta.glob('../assets/models/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>

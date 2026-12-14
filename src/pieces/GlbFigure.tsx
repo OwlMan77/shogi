@@ -8,7 +8,7 @@ import type { Anim } from './data'
 import { Banner, approach } from './parts'
 import { WeaponMesh } from './Humanoid'
 import type { FigureProps } from './Humanoid'
-import { ATTACK_WINDOW, DEFAULT_YAW, MODEL_TUNING } from './models'
+import { ATTACK_WINDOW, DEFAULT_YAW, MAX_FOOTPRINT, MODEL_TUNING } from './models'
 import type { ModelFiles, ModelKey } from './models'
 
 const CLIP_MATCH: Record<Anim, RegExp> = {
@@ -17,6 +17,11 @@ const CLIP_MATCH: Record<Anim, RegExp> = {
   attack: /attack|slash|strike|swing|thrust|stab|punch|bite/i,
 }
 const ANIMS: Anim[] = ['idle', 'walk', 'attack']
+/** Weapons are modelled along +Z; this stands one on end. */
+const UPRIGHT = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))
+const V = new THREE.Vector3()
+const Q1 = new THREE.Quaternion()
+const Q2 = new THREE.Quaternion()
 
 /**
  * A sculpted character loaded from a .glb file. Skeletal clips are matched to
@@ -49,7 +54,7 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
     const box = new THREE.Box3().setFromObject(scene)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const scale = tuning.height / (size.y || 1)
+    const scale = Math.min(tuning.height / (size.y || 1), MAX_FOOTPRINT / (Math.max(size.x, size.z) || 1))
     // The weapon mount: held across the palm, pointing the way the character faces.
     let mount: { bone: THREE.Object3D; quat: THREE.Quaternion; scale: number } | null = null
     const hand = scene.getObjectByName('R_Hand')
@@ -57,8 +62,8 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
     if (hand && forearm) {
       const h = hand.getWorldPosition(new THREE.Vector3())
       const arm = h.clone().sub(forearm.getWorldPosition(new THREE.Vector3())).normalize()
-      const forward = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw))
-      const dir = forward.addScaledVector(arm, -forward.dot(arm)).normalize()
+      const aim = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw))
+      const dir = aim.addScaledVector(arm, -aim.dot(arm)).normalize()
       const world = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)
       const quat = hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)
       mount = { bone: hand, quat, scale: 1 / (hand.getWorldScale(new THREE.Vector3()).x * scale) }
@@ -87,6 +92,11 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
   }, [base.animations, extras]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const body = useRef<THREE.Group>(null!)
+  // Staffs and naginata stand upright in the hand, and only follow the hand's swing during an attack.
+  const upright = tuning.weapon === 'staff' || tuning.weapon === 'naginata'
+  const outer = useRef<THREE.Group>(null!)
+  const pole = useRef<THREE.Group>(null)
+  const swing = useRef(0)
   const { actions } = useAnimations(clips, body)
   const playing = useRef<Anim | null>(null)
 
@@ -136,15 +146,24 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
     body.current.position.y = approach(body.current.position.y, y, dt)
     body.current.position.z = approach(body.current.position.z, z, dt, 22)
     body.current.rotation.x = approach(body.current.rotation.x, pitch, dt)
+
+    if (pole.current && mount) {
+      mount.bone.updateWorldMatrix(true, false)
+      outer.current.updateWorldMatrix(true, false)
+      pole.current.position.copy(outer.current.worldToLocal(mount.bone.getWorldPosition(V)))
+      swing.current = approach(swing.current, m.anim === 'attack' ? 1 : 0, dt, 12)
+      const held = outer.current.getWorldQuaternion(Q1).invert().multiply(mount.bone.getWorldQuaternion(Q2)).multiply(mount.quat)
+      pole.current.quaternion.copy(UPRIGHT).slerp(held, swing.current)
+    }
   })
 
   return (
-    <group>
+    <group ref={outer}>
       <group ref={body}>
         <group rotation={[0, yaw, 0]} scale={scale}>
           <primitive object={scene} position={offset} />
         </group>
-        {mount && tuning.weapon &&
+        {mount && tuning.weapon && !upright &&
           createPortal(
             <group quaternion={mount.quat} scale={mount.scale}>
               <WeaponMesh kind={tuning.weapon} accent={PALETTE[side].accent} />
@@ -152,6 +171,13 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
             mount.bone,
           )}
       </group>
+      {mount && tuning.weapon && upright && (
+        <group ref={pole}>
+          <group position={[0, 0, 0.1]}>
+            <WeaponMesh kind={tuning.weapon} accent={PALETTE[side].accent} />
+          </group>
+        </group>
+      )}
       <group position={[0, 0, -0.3]}>
         <Banner kanji={kanji} side={side} promoted={promoted} height={tuning.height + 0.38} />
       </group>

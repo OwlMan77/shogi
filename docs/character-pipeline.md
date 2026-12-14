@@ -6,6 +6,24 @@ realistic proportions, painted textures, a few thousand triangles each.
 Any `.glb` dropped into `src/assets/models/` replaces that piece's procedural
 placeholder the next time the dev server reloads. Nothing else needs editing.
 
+## Generating with Tripo
+
+The current cast was generated with `scripts/tripo.mjs`, which reads `TRIPO_API_KEY` from `.env`:
+
+```
+node scripts/tripo.mjs balance
+node scripts/tripo.mjs make pawn        # one or more names, or: make all
+```
+
+Each paid step's task id is saved in `scripts/tripo-state.json`, so a re-run resumes rather
+than paying again. To regenerate a character, delete its entry from that file first.
+Cost seen in practice: 75 credits ($0.75) for a rigged, animated humanoid and 20 credits
+($0.20) for a static mesh. Prompts live in the `CAST` table in the script.
+
+Tripo models come out facing +X or -Z rather than +Z, which is why `DEFAULT_YAW` and the
+per-model `yaw` exist in `src/pieces/models.ts`. Humanoids are generated empty-handed in an
+A-pose; the game puts the weapon in the `R_Hand` bone.
+
 ## File names
 
 | Piece | File | Rigged? |

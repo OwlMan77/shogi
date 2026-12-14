@@ -1,0 +1,50 @@
+{
+  "pawn": {
+    "generate": "7e12ccbc-a478-4971-89b8-aa4086d8e73c",
+    "rigCheck": "8be60010-43e9-47cc-ab38-928cda7d339c",
+    "rig": "7fe8cc31-bc14-4011-9a31-8bd7f1a86059",
+    "animate": "2a82478b-2935-487c-b4a8-06eeabf3a498"
+  },
+  "king": {
+    "generate": "7724c255-6aa5-46d1-a1bc-96e2d55ce46c",
+    "rigCheck": "2ef434e7-b515-4bd9-9ea9-02a965a3f54a",
+    "rig": "79a8144b-bfbf-48eb-85dd-8c43ac21e068",
+    "animate": "bb4dde70-d507-4e7a-8dcc-eb1d9dc12e60"
+  },
+  "gold": {
+    "generate": "f81e34f1-62fa-419a-be6d-0cd4d5120cee",
+    "rigCheck": "31d51408-3cbe-4eb7-bda3-5d941d026c4d",
+    "rig": "fb71858a-3075-434c-9dc0-e0d2d1452b87",
+    "animate": "b01bba15-2b43-4277-a16a-428ba792e35a"
+  },
+  "silver": {
+    "generate": "eb576e83-9d8a-4a9e-8d76-47338f748c7d",
+    "rigCheck": "bd6d4e84-5fc0-4f05-ad17-17c47ee2754b",
+    "rig": "c982c59f-94c7-4fda-b00b-4353ad0b5a3d",
+    "animate": "7eede9ea-9d47-43b2-a4a7-406261533787"
+  },
+  "bishop": {
+    "generate": "28293e09-dc37-4eca-a117-e5157dfd9ac6",
+    "rigCheck": "8a1bb3e7-a891-41ce-9c99-6619e9c55eb3",
+    "rig": "ac3650b0-d34d-4c40-8706-724a4ab84a8d",
+    "animate": "a5680d06-941f-4be6-a443-291b08d85a61"
+  },
+  "lance": {
+    "generate": "fae07c4f-cd87-419d-b149-17a5a86ce015",
+    "rigCheck": "0fe537d9-c279-4164-92b6-05e517cfcd2c",
+    "rig": "715d5d6d-2cc1-4cc3-b8f1-bbb11e73652f",
+    "animate": "26e5c6a0-d2e2-4e62-9cc0-fb4104be259c"
+  },
+  "knight": {
+    "generate": "51e1e8ee-1054-4934-9650-0f257078e5f5"
+  },
+  "rook": {
+    "generate": "71cbc9ee-0b48-4e11-95a3-bc0552d7dd80"
+  },
+  "dragon-king": {
+    "generate": "d190af9e-1c5f-4353-8871-57e1f93703ad"
+  },
+  "dragon-horse": {
+    "generate": "bd409f17-82aa-4903-99ae-63617a5457e8"
+  }
+}
