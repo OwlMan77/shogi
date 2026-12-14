@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ATTACK_DURATION, PALETTE, PIECE_BY_ID, now, pieceInfo } from './data'
@@ -7,6 +7,8 @@ import { Humanoid } from './Humanoid'
 import { Horse } from './Horse'
 import { Dragon } from './Dragon'
 import { Chariot } from './Chariot'
+import { GlbFigure } from './GlbFigure'
+import { modelFor } from './models'
 
 export interface PieceProps {
   id: PieceId
@@ -20,7 +22,7 @@ export interface PieceProps {
   onSelect: () => void
 }
 
-function Figure({ id, side, promoted, motion }: { id: PieceId; side: Side; promoted: boolean; motion: React.RefObject<Motion> }) {
+function ProceduralFigure({ id, side, promoted, motion }: { id: PieceId; side: Side; promoted: boolean; motion: React.RefObject<Motion> }) {
   const pro = promoted && !!PIECE_BY_ID[id].pro
   const common = { side, promoted: pro, kanji: pieceInfo(id, pro).kanji, motion }
   switch (id) {
@@ -33,6 +35,18 @@ function Figure({ id, side, promoted, motion }: { id: PieceId; side: Side; promo
     case 'N': return <Horse gilded={pro} {...common} />
     case 'R': return pro ? <Dragon {...common} /> : <Chariot {...common} />
   }
+}
+
+/** The sculpted model when one has been added for this piece, otherwise the procedural placeholder. */
+function Figure(props: { id: PieceId; side: Side; promoted: boolean; motion: React.RefObject<Motion> }) {
+  const pro = props.promoted && !!PIECE_BY_ID[props.id].pro
+  const model = modelFor(props.id, pro)
+  if (!model) return <ProceduralFigure {...props} />
+  return (
+    <Suspense fallback={<ProceduralFigure {...props} />}>
+      <GlbFigure modelKey={model.key} files={model.files} side={props.side} promoted={pro} kanji={pieceInfo(props.id, pro).kanji} motion={props.motion} />
+    </Suspense>
+  )
 }
 
 /** A unit on the board: owns travel between squares, facing, and the anim state its figure plays. */
