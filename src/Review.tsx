@@ -104,7 +104,7 @@ function CameraRig({ focus, x, z }: { focus: boolean; x: number; z: number }) {
 }
 
 
-export default function App() {
+export default function Review() {
   const [side, setSide] = useState<Side>(query.get('side') === 'gote' ? 'gote' : 'sente')
   const [units, setUnits] = useState<Units>(() => initialUnits(query.get('pro') === '1'))
   const [selected, setSelected] = useState<PieceId>((query.get('sel') as PieceId) in PIECE_BY_ID ? (query.get('sel') as PieceId) : 'K')

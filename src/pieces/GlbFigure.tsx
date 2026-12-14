@@ -126,6 +126,7 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
       const prev = playing.current ? actions[playing.current] ?? actions.idle : null
       if (next && next !== prev) {
         next.reset().fadeIn(0.15).play()
+        if (next === actions.idle) next.time = Math.random() * next.getClip().duration
         prev?.fadeOut(0.15)
       } else if (next && m.anim === 'attack') {
         next.reset().play()

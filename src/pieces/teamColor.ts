@@ -35,10 +35,12 @@ export function teamTexture(src: THREE.Texture, side: Side): THREE.Texture {
 
   const image = src.image as CanvasImageSource & { width: number; height: number }
   const canvas = document.createElement('canvas')
-  canvas.width = image.width
-  canvas.height = image.height
+  // Capped at 1024px: a full board would otherwise hold a lot of canvas memory.
+  const shrink = Math.min(1, 1024 / Math.max(image.width, image.height))
+  canvas.width = Math.round(image.width * shrink)
+  canvas.height = Math.round(image.height * shrink)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.drawImage(image, 0, 0)
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
   const d = pixels.data
   const target = TEAM_HUE[side] / 360
