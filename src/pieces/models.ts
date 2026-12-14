@@ -71,6 +71,47 @@ const PROMOTED_KEY: Partial<Record<PieceId, ModelKey>> = {
   R: 'dragon-king', B: 'dragon-horse', S: 'silver-promoted', N: 'knight-promoted', L: 'lance-promoted', P: 'pawn-promoted',
 }
 
+const urlsOf = (keys: ModelKey[]) => keys.map((k) => MODELS[k]?.base).filter((url): url is string => !!url)
+
+/** Models on the board when a game starts. The loading screen waits for these. */
+export const startingModelUrls = () => urlsOf(Object.values(BASE_KEY))
+/** Models that only appear once a piece promotes; they can load while the game is being played. */
+export const promotedModelUrls = () => urlsOf(Object.values(PROMOTED_KEY))
+
+/**
+ * Downloads the starting models, reporting progress from 0 to 1 as the bytes arrive.
+ * Each finished file is handed to the game as an in-memory URL, so it is not fetched twice.
+ * Call this before the first piece renders.
+ */
+export async function fetchStartingModels(onProgress: (fraction: number) => void): Promise<void> {
+  const entries = Object.values(BASE_KEY).map((k) => MODELS[k]).filter((e): e is ModelFiles => !!e?.base)
+  const fractions = entries.map(() => 0)
+  const report = () => onProgress(fractions.reduce((sum, f) => sum + f, 0) / (fractions.length || 1))
+  await Promise.all(entries.map(async (entry, i) => {
+    const res = await fetch(entry.base)
+    if (!res.ok) throw new Error(`${res.status} while loading ${entry.base}`)
+    const total = Number(res.headers.get('content-length')) || 0
+    const reader = res.body?.getReader()
+    const chunks: BlobPart[] = []
+    if (reader) {
+      let received = 0
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        chunks.push(value)
+        received += value.length
+        // Without a known size the file simply counts once it has fully arrived.
+        if (total) { fractions[i] = Math.min(0.99, received / total); report() }
+      }
+    } else {
+      chunks.push(await res.arrayBuffer())
+    }
+    entry.base = URL.createObjectURL(new Blob(chunks, { type: 'model/gltf-binary' }))
+    fractions[i] = 1
+    report()
+  }))
+}
+
 /** The model to show for a piece, or null to fall back to the procedural figure. */
 export function modelFor(id: PieceId, promoted: boolean): { key: ModelKey; files: ModelFiles } | null {
   const candidates: ModelKey[] = []

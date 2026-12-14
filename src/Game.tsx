@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { PIECE_BY_ID, now, pieceInfo } from './pieces/data'
 import type { PieceId, Side } from './pieces/data'
 import { Piece, moveTiming } from './pieces/Piece'
+import { StartingModelsReady } from './pieces/Preload'
 import { Battlefield } from './scene/Battlefield'
 import { chooseAction } from './game/ai'
 import type { Action } from './game/ai'
@@ -92,7 +93,8 @@ function Hand({ game, side, selection, enabled, onPick }: { game: GameState; sid
   )
 }
 
-export default function Game() {
+/** onReady fires once the starting models are parsed and the armies can be drawn. */
+export default function Game({ onReady }: { onReady?: () => void }) {
   const [game, setGame] = useState<GameState>(firstGame)
   const [selection, setSelection] = useState<Selection>(null)
   const [pending, setPending] = useState<{ uid: number; col: number; row: number } | null>(null)
@@ -179,6 +181,7 @@ export default function Game() {
     <div className="app">
       <Canvas shadows camera={CAMERA} dpr={[1, 1.75]}>
         <Battlefield />
+        {onReady && <Suspense fallback={null}><StartingModelsReady onReady={onReady} /></Suspense>}
         <Targets squares={pending ? [] : targets} unit={selectedUnit} units={game.units} onPick={pickSquare} />
         {game.units.filter((u) => !u.inHand).map((u) => (
           <Piece

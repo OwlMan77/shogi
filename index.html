@@ -5,8 +5,55 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Shogi Tactics</title>
+    <!-- The loading screen is plain HTML and CSS so it paints before any script has arrived. -->
+    <style>
+      html { background: #1b1c21; }
+      #loading {
+        position: fixed; inset: 0; z-index: 10;
+        display: grid; place-items: center; padding: 24px;
+        background: radial-gradient(ellipse at 50% 35%, #2b2d36 0%, #1b1c21 70%);
+        color: #f1ebdd; text-align: center;
+        font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+        transition: opacity 0.45s ease;
+      }
+      #loading.done { opacity: 0; pointer-events: none; }
+      .loading-box { width: min(360px, 100%); }
+      .loading-kanji {
+        font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', serif;
+        font-size: 72px; font-weight: 700; line-height: 1; color: #e2573a;
+      }
+      #loading h1 { margin: 14px 0 28px; font-size: 26px; letter-spacing: 0.04em; }
+      .loading-bar { height: 6px; overflow: hidden; background: #3a3c46; border-radius: 3px; }
+      .loading-bar span { display: block; width: 0; height: 100%; background: #ffd76a; border-radius: 3px; transition: width 0.2s ease; }
+      /* Until real progress is known the bar sweeps from side to side. */
+      .loading-bar.wait span { width: 30%; animation: loading-sweep 1.3s ease-in-out infinite alternate; }
+      @keyframes loading-sweep { from { transform: translateX(-20%); } to { transform: translateX(255%); } }
+      #loading-text { min-height: 1.4em; margin: 14px 0 0; font-size: 14px; color: #b5b0a4; }
+      #loading button {
+        display: none; min-height: 44px; margin-top: 16px; padding: 8px 18px;
+        background: #e2573a; color: #1b0c07; border: 0; border-radius: 8px;
+        font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+      }
+      #loading.failed button { display: inline-block; }
+      #loading.failed .loading-bar { visibility: hidden; }
+      @media (prefers-reduced-motion: reduce) {
+        #loading, .loading-bar span { transition: none; }
+        .loading-bar.wait span { width: 100%; opacity: 0.5; animation: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="loading">
+      <div class="loading-box">
+        <div class="loading-kanji" lang="ja" aria-hidden="true">将棋</div>
+        <h1>Shogi Tactics</h1>
+        <div class="loading-bar wait" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
+          <span></span>
+        </div>
+        <p id="loading-text" role="status">Loading the game…</p>
+        <button type="button" onclick="location.reload()">Try again</button>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
