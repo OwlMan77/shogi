@@ -46,5 +46,20 @@
   },
   "dragon-horse": {
     "generate": "bd409f17-82aa-4903-99ae-63617a5457e8"
+  },
+  "pawn-promoted": {
+    "texture": "a82654ad-8108-41a8-b10f-492c6c58ecd4",
+    "animate": "f21a1d07-c2c9-4759-a6cc-5120dd257585"
+  },
+  "silver-promoted": {
+    "texture": "703e86ae-a5d2-497d-bc55-ee25832e6276",
+    "animate": "b805f7bc-a9e5-48b8-a2ff-17cbf53c78d4"
+  },
+  "lance-promoted": {
+    "texture": "b9d11891-c517-4979-a866-ecf2b984d0f9",
+    "animate": "33773b5e-77e9-4026-a5d2-848a560a30d4"
+  },
+  "knight-promoted": {
+    "texture": "68104328-8c81-48a7-a211-1ebcb4c559b2"
   }
 }

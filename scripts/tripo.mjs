@@ -37,6 +37,15 @@ const CAST = {
 }
 const ANIMATIONS = ['preset:idle', 'preset:walk', 'preset:slash']
 
+/** Variants reuse an existing character's mesh (and rig) and only repaint it. */
+const GOLD = ' Keep the face, skin, hair and overall design exactly the same. PlayStation 2 era game texture, hand-painted.'
+const VARIANTS = {
+  'silver-promoted': { from: 'silver', texture: 'The same samurai general, but every armour plate and the helmet are polished gleaming gold with red silk lacing.' + GOLD },
+  'lance-promoted': { from: 'lance', texture: 'The same spearman, but the cuirass, shoulder guards and shin guards are polished gleaming gold with red cords.' + GOLD },
+  'pawn-promoted': { from: 'pawn', texture: 'The same foot soldier, but the conical hat and the cuirass are polished gleaming gold with red cords.' + GOLD },
+  'knight-promoted': { from: 'knight', texture: 'The same war horse, now wearing ornate polished gold barding and a gold face plate, with a red saddle cloth.' + GOLD },
+}
+
 function apiKey() {
   const env = readFileSync(join(ROOT, '.env'), 'utf8')
   const m = env.match(/^\s*TRIPO_API_KEY\s*=\s*["']?([^"'\r\n]+)["']?\s*$/m)
@@ -103,9 +112,32 @@ async function step(state, name, stepName, create) {
   return waitFor(entry[stepName], `${name} ${stepName}`)
 }
 
+async function makeVariant(name, state) {
+  const v = VARIANTS[name]
+  const source = state[v.from]
+  if (!source?.generate) throw new Error(`${name}: make "${v.from}" first`)
+  console.log(`${name}: starting (re-texture of ${v.from})`)
+  const rigged = !!source.rig
+  let final = await step(state, name, 'texture', () =>
+    api('POST', '/models/texture', {
+      input: rigged ? source.rig : source.generate,
+      texture_prompt: { text: v.texture },
+      texture_alignment: 'geometry',
+      pbr: true,
+    }))
+  if (rigged) {
+    final = await step(state, name, 'animate', () =>
+      api('POST', '/animations/retarget', { input: state[name].texture, animations: ANIMATIONS, out_format: 'glb', animate_in_place: true }))
+  }
+  const out = final.output ?? {}
+  if (!out.model_url) throw new Error(`${name}: no model url in the task output`)
+  await download(out.model_url, join(OUT_DIR, `${name}.glb`))
+}
+
 async function make(name, state) {
+  if (VARIANTS[name]) return makeVariant(name, state)
   const spec = CAST[name]
-  if (!spec) throw new Error(`Unknown character "${name}". Known: ${Object.keys(CAST).join(', ')}`)
+  if (!spec) throw new Error(`Unknown character "${name}". Known: ${[...Object.keys(CAST), ...Object.keys(VARIANTS)].join(', ')}`)
   console.log(`${name}: starting`)
 
   const gen = await step(state, name, 'generate', () =>

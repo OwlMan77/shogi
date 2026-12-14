@@ -10,6 +10,7 @@ import { WeaponMesh } from './Humanoid'
 import type { FigureProps } from './Humanoid'
 import { ATTACK_WINDOW, DEFAULT_YAW, MAX_FOOTPRINT, MODEL_TUNING } from './models'
 import type { ModelFiles, ModelKey } from './models'
+import { teamTexture } from './teamColor'
 
 const CLIP_MATCH: Record<Anim, RegExp> = {
   idle: /idle|stand|breath/i,
@@ -39,10 +40,18 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
   const { scene, scale, offset, mount } = useMemo(() => {
     const scene = cloneSkinned(base.scene)
     scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        o.castShadow = true
-        o.receiveShadow = true
-        o.frustumCulled = false
+      const mesh = o as THREE.Mesh
+      if (mesh.isMesh) {
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        mesh.frustumCulled = false
+        // Each side gets its own material, with the texture's accents shifted to the team colour.
+        const recolour = (m: THREE.Material) => {
+          const mat = m.clone() as THREE.MeshStandardMaterial
+          if (mat.map) mat.map = teamTexture(mat.map, side)
+          return mat
+        }
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(recolour) : recolour(mesh.material)
       }
     })
     // Rigged meshes are measured through their bones, so pose the skeleton first.
@@ -69,7 +78,7 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
       mount = { bone: hand, quat, scale: 1 / (hand.getWorldScale(new THREE.Vector3()).x * scale) }
     }
     return { scene, scale, mount, offset: new THREE.Vector3(-center.x, -box.min.y, -center.z) }
-  }, [base.scene, tuning.height, yaw])
+  }, [base.scene, tuning.height, yaw, side])
 
   const clips = useMemo(() => {
     const out: THREE.AnimationClip[] = []

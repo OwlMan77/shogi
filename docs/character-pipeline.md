@@ -24,6 +24,18 @@ Tripo models come out facing +X or -Z rather than +Z, which is why `DEFAULT_YAW`
 per-model `yaw` exist in `src/pieces/models.ts`. Humanoids are generated empty-handed in an
 A-pose; the game puts the weapon in the `R_Hand` bone.
 
+## Promoted variants and team colours
+
+The gold-promoted pieces (`silver-promoted`, `lance-promoted`, `pawn-promoted`,
+`knight-promoted`) are not new models. `scripts/tripo.mjs` re-textures the existing rigged
+character with a new prompt (the `VARIANTS` table) and re-applies the animations: 40 credits
+for a humanoid, 10 for a static mesh.
+
+Team colours need no models at all. `src/pieces/teamColor.ts` shifts the saturated red and
+blue areas of each texture to the side's hue when a piece loads, so one file serves both
+armies. A model with no red or blue on it (the rook, the plain pawn) shows no team colour
+beyond its banner and ring; give its prompt a coloured sash or cord if that matters.
+
 ## File names
 
 | Piece | File | Rigged? |
