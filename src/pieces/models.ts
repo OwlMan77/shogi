@@ -1,4 +1,5 @@
 import type { Anim, PieceId } from './data'
+import type { Weapon } from './Humanoid'
 
 /**
  * Character models are picked up by file name from src/assets/models:
@@ -20,17 +21,26 @@ export interface ModelFiles {
   clips: Partial<Record<Anim, string>>
 }
 
-/** Standing height in board squares, and a yaw fix for models that do not face +Z. */
-export const MODEL_TUNING: Record<ModelKey, { height: number; yaw?: number }> = {
-  king: { height: 1.0 },
-  gold: { height: 0.92 },
-  silver: { height: 0.9 },
-  'silver-promoted': { height: 0.9 },
-  bishop: { height: 0.9 },
-  lance: { height: 0.86 },
-  'lance-promoted': { height: 0.86 },
-  pawn: { height: 0.76 },
-  'pawn-promoted': { height: 0.76 },
+/** Tripo exports models facing +X; the board's forward is +Z. */
+export const DEFAULT_YAW = -Math.PI / 2
+
+/** The part of Tripo's slash preset, in seconds, where the strike actually happens. */
+export const ATTACK_WINDOW: [number, number] = [0.7, 2.7]
+
+/**
+ * Standing height in board squares, an optional yaw override, and the weapon
+ * placed in the right hand of rigged models (generated in an A-pose, empty-handed).
+ */
+export const MODEL_TUNING: Record<ModelKey, { height: number; yaw?: number; weapon?: Weapon }> = {
+  king: { height: 1.0, weapon: 'katana' },
+  gold: { height: 0.92, weapon: 'katana' },
+  silver: { height: 0.9, weapon: 'naginata' },
+  'silver-promoted': { height: 0.9, weapon: 'naginata' },
+  bishop: { height: 0.9, weapon: 'staff' },
+  lance: { height: 0.86, weapon: 'yari' },
+  'lance-promoted': { height: 0.86, weapon: 'yari' },
+  pawn: { height: 0.76, weapon: 'short' },
+  'pawn-promoted': { height: 0.76, weapon: 'short' },
   knight: { height: 0.85 },
   'knight-promoted': { height: 0.85 },
   'dragon-horse': { height: 0.95 },

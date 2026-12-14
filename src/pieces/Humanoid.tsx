@@ -7,7 +7,7 @@ import type { Motion, Side } from './data'
 import { Ball, Banner, Box, Cone, Hoop, Mat, Seg, approach } from './parts'
 
 export type HumanKind = 'king' | 'gold' | 'silver' | 'monk' | 'lancer' | 'pawn'
-type Weapon = 'fan' | 'katana' | 'short' | 'naginata' | 'staff' | 'yari'
+export type Weapon = 'fan' | 'katana' | 'short' | 'naginata' | 'staff' | 'yari'
 type Crest = 'sun' | 'horns' | 'moon'
 
 interface Stance {
@@ -61,7 +61,7 @@ const CONFIG: Record<HumanKind, Config> = {
 const ARMOR_COLOR = { lacquer: COLORS.lacquer, gold: COLORS.gold, silver: COLORS.silver }
 
 /** Weapons are modelled along +Z of the hand: forward when the arm hangs, up when the elbow is bent 90 degrees. */
-function WeaponMesh({ kind, accent }: { kind: Weapon; accent: string }) {
+export function WeaponMesh({ kind, accent }: { kind: Weapon; accent: string }) {
   switch (kind) {
     case 'katana':
     case 'short': {

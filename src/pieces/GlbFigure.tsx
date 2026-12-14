@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { createPortal, useFrame } from '@react-three/fiber'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { ATTACK_DURATION, attackPhases, now } from './data'
+import { ATTACK_DURATION, PALETTE, attackPhases, now } from './data'
 import type { Anim } from './data'
 import { Banner, approach } from './parts'
+import { WeaponMesh } from './Humanoid'
 import type { FigureProps } from './Humanoid'
-import { MODEL_TUNING } from './models'
+import { ATTACK_WINDOW, DEFAULT_YAW, MODEL_TUNING } from './models'
 import type { ModelFiles, ModelKey } from './models'
 
 const CLIP_MATCH: Record<Anim, RegExp> = {
@@ -24,12 +25,13 @@ const ANIMS: Anim[] = ['idle', 'walk', 'attack']
  */
 export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: FigureProps & { modelKey: ModelKey; files: ModelFiles }) {
   const tuning = MODEL_TUNING[modelKey]
+  const yaw = tuning.yaw ?? DEFAULT_YAW
   const base = useGLTF(files.base)
   const extraAnims = ANIMS.filter((a) => files.clips[a])
   const extras = useGLTF(extraAnims.map((a) => files.clips[a]!))
 
   // Each piece gets its own skeleton, scaled to its standing height with feet on the square.
-  const { scene, scale, offset } = useMemo(() => {
+  const { scene, scale, offset, mount } = useMemo(() => {
     const scene = cloneSkinned(base.scene)
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
@@ -48,8 +50,21 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
     const scale = tuning.height / (size.y || 1)
-    return { scene, scale, offset: new THREE.Vector3(-center.x, -box.min.y, -center.z) }
-  }, [base.scene, tuning.height])
+    // The weapon mount: held across the palm, pointing the way the character faces.
+    let mount: { bone: THREE.Object3D; quat: THREE.Quaternion; scale: number } | null = null
+    const hand = scene.getObjectByName('R_Hand')
+    const forearm = scene.getObjectByName('R_Forearm')
+    if (hand && forearm) {
+      const h = hand.getWorldPosition(new THREE.Vector3())
+      const arm = h.clone().sub(forearm.getWorldPosition(new THREE.Vector3())).normalize()
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw))
+      const dir = forward.addScaledVector(arm, -forward.dot(arm)).normalize()
+      const world = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)
+      const quat = hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)
+      mount = { bone: hand, quat, scale: 1 / (hand.getWorldScale(new THREE.Vector3()).x * scale) }
+    }
+    return { scene, scale, mount, offset: new THREE.Vector3(-center.x, -box.min.y, -center.z) }
+  }, [base.scene, tuning.height, yaw])
 
   const clips = useMemo(() => {
     const out: THREE.AnimationClip[] = []
@@ -61,6 +76,12 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
       if (out.some((c) => c.name === a)) continue
       const clip = base.animations.find((c) => CLIP_MATCH[a].test(c.name))
       if (clip) { const c = clip.clone(); c.name = a; out.push(c) }
+    }
+    // Long attack presets are cut down to the strike itself.
+    const attack = out.findIndex((c) => c.name === 'attack')
+    if (attack >= 0 && out[attack].duration > ATTACK_WINDOW[1]) {
+      const fps = 30
+      out[attack] = THREE.AnimationUtils.subclip(out[attack], 'attack', ATTACK_WINDOW[0] * fps, ATTACK_WINDOW[1] * fps, fps)
     }
     return out
   }, [base.animations, extras]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,9 +141,16 @@ export function GlbFigure({ modelKey, files, side, kanji, promoted, motion }: Fi
   return (
     <group>
       <group ref={body}>
-        <group rotation={[0, tuning.yaw ?? 0, 0]} scale={scale}>
+        <group rotation={[0, yaw, 0]} scale={scale}>
           <primitive object={scene} position={offset} />
         </group>
+        {mount && tuning.weapon &&
+          createPortal(
+            <group quaternion={mount.quat} scale={mount.scale}>
+              <WeaponMesh kind={tuning.weapon} accent={PALETTE[side].accent} />
+            </group>,
+            mount.bone,
+          )}
       </group>
       <group position={[0, 0, -0.3]}>
         <Banner kanji={kanji} side={side} promoted={promoted} height={tuning.height + 0.38} />

@@ -81,6 +81,10 @@ function Board({ targets, onPick }: { targets: [number, number][]; onPick: (c: n
   )
 }
 
+const query = new URLSearchParams(location.search)
+/** ?view=side puts the close-up camera at the piece's flank, for checking poses. */
+const SIDE_VIEW = query.get('view') === 'side'
+
 /** Free orbit by default; in close-up mode the camera follows the selected piece. */
 function CameraRig({ focus, x, z }: { focus: boolean; x: number; z: number }) {
   const controls = useRef<OrbitControlsImpl>(null)
@@ -90,7 +94,8 @@ function CameraRig({ focus, x, z }: { focus: boolean; x: number; z: number }) {
     if (!focus || !controls.current) return
     const k = 1 - Math.exp(-dt * 5)
     target.set(x, 0.6, z)
-    eye.set(x + 1.15, 1.25, z + 2.7)
+    if (SIDE_VIEW) eye.set(x + 2.7, 0.9, z + 0.5)
+    else eye.set(x + 1.15, 1.25, z + 2.7)
     controls.current.target.lerp(target, k)
     camera.position.lerp(eye, k)
     controls.current.update()
@@ -98,7 +103,6 @@ function CameraRig({ focus, x, z }: { focus: boolean; x: number; z: number }) {
   return <OrbitControls ref={controls} enabled={!focus} target={[0, 0.4, 0]} maxPolarAngle={1.5} minDistance={2} maxDistance={16} />
 }
 
-const query = new URLSearchParams(location.search)
 
 export default function App() {
   const [side, setSide] = useState<Side>(query.get('side') === 'gote' ? 'gote' : 'sente')

@@ -103,11 +103,10 @@ async function step(state, name, stepName, create) {
   return waitFor(entry[stepName], `${name} ${stepName}`)
 }
 
-async function make(name) {
+async function make(name, state) {
   const spec = CAST[name]
   if (!spec) throw new Error(`Unknown character "${name}". Known: ${Object.keys(CAST).join(', ')}`)
-  const state = loadState()
-  console.log(`${name}:`)
+  console.log(`${name}: starting`)
 
   const gen = await step(state, name, 'generate', () =>
     api('POST', '/generation/text-to-model', {
@@ -151,7 +150,12 @@ try {
   } else if (cmd === 'make') {
     const names = args[0] === 'all' ? Object.keys(CAST) : args
     if (!names.length) throw new Error('Name at least one character, or "all".')
-    for (const n of names) await make(n)
+    // One shared state object, so characters can be made in parallel without losing task ids.
+    const state = loadState()
+    const results = await Promise.allSettled(names.map((n) => make(n, state)))
+    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${names[i]}: ${r.reason.message}`] : []))
+    console.log(`finished: ${names.length - failed.length} ok, ${failed.length} failed`)
+    if (failed.length) throw new Error(failed.join(' | '))
   } else {
     console.log('usage: node scripts/tripo.mjs balance | status | make <name...|all>')
   }

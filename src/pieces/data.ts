@@ -120,7 +120,7 @@ export interface Motion {
   /** Seconds (performance.now() / 1000) when the current anim started. */
   t0: number
 }
-export const ATTACK_DURATION = 0.95
+export const ATTACK_DURATION = 1.2
 export const now = () => performance.now() / 1000
 
 /** Piecewise-linear keyframes with smoothstep easing between them. */
