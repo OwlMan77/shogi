@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { PIECE_BY_ID } from './pieces/data'
 import { inPromotionZone } from './game/rules'
 import type { Shogi } from './game/useShogi'
@@ -10,8 +11,8 @@ function switchView(view: '3d' | 'tiles') {
   location.assign(url)
 }
 
-/** Title, whose turn it is, and the game's buttons. `other` is the view the last button switches to. */
-export function TopBar({ shogi, other }: { shogi: Shogi; other: '3d' | 'tiles' }) {
+/** Title, whose turn it is, and the game's buttons. `other` is the view the last button switches to; children are extra buttons before it. */
+export function TopBar({ shogi, other, children }: { shogi: Shogi; other: '3d' | 'tiles'; children?: ReactNode }) {
   const [musicMuted, toggleMusic] = useMusicMuted()
   const { game } = shogi
   return (
@@ -28,6 +29,7 @@ export function TopBar({ shogi, other }: { shogi: Shogi; other: '3d' | 'tiles' }
         <button type="button" aria-pressed={!musicMuted} onClick={toggleMusic}>
           {musicMuted ? 'Music off' : 'Music on'}
         </button>
+        {children}
         <button type="button" onClick={() => switchView(other)}>{other === '3d' ? '3D battlefield' : 'Tile board'}</button>
       </div>
     </header>

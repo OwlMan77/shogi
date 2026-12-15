@@ -6,6 +6,7 @@ import type { PieceId, Side } from './pieces/data'
 import { Piece, moveTiming } from './pieces/Piece'
 import { AfterFrames, StartingModelsReady } from './pieces/Preload'
 import { Battlefield } from './scene/Battlefield'
+import { CLEAN_GROUP, PaintedLook } from './scene/PaintedLook'
 import { Detail, TopBar } from './Hud'
 import { SIZE, canPromote, hand, unitAt } from './game/rules'
 import type { Game as GameState, Square, Unit } from './game/rules'
@@ -88,34 +89,42 @@ export default function Game({ onReady }: { onReady?: () => void }) {
   const { game, selection, selectedUnit, fallen, last, humanTurn } = shogi
   // Pieces stay off the board until every starting model is ready, so they all arrive in one frame.
   const [armiesLoaded, setArmiesLoaded] = useState(false)
+  // A mock-up of a woodblock-print look; ?style=painted starts with it on.
+  const [painted, setPainted] = useState(() => new URLSearchParams(location.search).get('style') === 'painted')
 
   return (
     <div className="app">
       <Canvas shadows camera={CAMERA} dpr={[1, 1.75]}>
+        {painted && <PaintedLook />}
         <Battlefield flying={game.winner ?? game.turn} />
         {!armiesLoaded && <Suspense fallback={null}><StartingModelsReady onReady={() => setArmiesLoaded(true)} /></Suspense>}
         {armiesLoaded && onReady && <AfterFrames count={SETTLE_FRAMES} onDone={onReady} />}
-        <Targets squares={shogi.targets} unit={selectedUnit} units={game.units} onPick={shogi.pickSquare} />
-        {armiesLoaded && game.units.filter((u) => !u.inHand).map((u) => (
-          <Piece
-            key={u.uid}
-            id={u.id}
-            side={u.side}
-            promoted={u.promoted}
-            position={[worldX(u.col), worldZ(u.row)]}
-            moveKind={last?.uid === u.uid && last.capture ? 'capture' : 'move'}
-            dropIn={last?.uid === u.uid && last.dropped}
-            selected={selection?.kind === 'unit' && selection.uid === u.uid}
-            onSelect={shogi.canSelect(u) ? () => shogi.select(u.uid) : undefined}
-          />
-        ))}
-        {fallen.map((f) => (
-          <Piece key={f.key} id={f.unit.id} side={f.unit.side} promoted={f.unit.promoted} position={[worldX(f.unit.col), worldZ(f.unit.row)]} dieAt={f.dieAt} />
-        ))}
+        {/* Everything in this group stays sharp when the painted look is on. */}
+        <group name={CLEAN_GROUP}>
+          <Targets squares={shogi.targets} unit={selectedUnit} units={game.units} onPick={shogi.pickSquare} />
+          {armiesLoaded && game.units.filter((u) => !u.inHand).map((u) => (
+            <Piece
+              key={u.uid}
+              id={u.id}
+              side={u.side}
+              promoted={u.promoted}
+              position={[worldX(u.col), worldZ(u.row)]}
+              moveKind={last?.uid === u.uid && last.capture ? 'capture' : 'move'}
+              dropIn={last?.uid === u.uid && last.dropped}
+              selected={selection?.kind === 'unit' && selection.uid === u.uid}
+              onSelect={shogi.canSelect(u) ? () => shogi.select(u.uid) : undefined}
+            />
+          ))}
+          {fallen.map((f) => (
+            <Piece key={f.key} id={f.unit.id} side={f.unit.side} promoted={f.unit.promoted} position={[worldX(f.unit.col), worldZ(f.unit.row)]} dieAt={f.dieAt} />
+          ))}
+        </group>
         <OrbitControls target={LOOK_AT} maxPolarAngle={1.45} minDistance={4} maxDistance={24} />
       </Canvas>
 
-      <TopBar shogi={shogi} other="tiles" />
+      <TopBar shogi={shogi} other="tiles">
+        <button type="button" aria-pressed={painted} onClick={() => setPainted((p) => !p)}>Painted look</button>
+      </TopBar>
 
       <Hand game={game} side="gote" selection={selection} enabled={humanTurn && game.turn === 'gote'} onPick={shogi.selectDrop} />
       <Hand game={game} side="sente" selection={selection} enabled={humanTurn && game.turn === 'sente'} onPick={shogi.selectDrop} />
