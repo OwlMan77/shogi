@@ -10,6 +10,8 @@ const SLOW_MS = 21
 /** Frames longer than this are a hidden tab or a stall, not the machine's pace: they are not counted. */
 const IGNORE_MS = 120
 const WINDOW = 90
+/** Seconds after the canvas appears before frames are judged: models are still being handed to the GPU. */
+const SETTLE = 5
 
 const sharpest = () => Math.min(MAX, window.devicePixelRatio || 1)
 /** Start at the screen's own sharpness, up to 1.5, and let the pacer find the rest. */
@@ -21,10 +23,11 @@ export const startingDpr = () => Math.min(1.5, sharpest())
  * too much so it does not keep going back to it.
  */
 export function ResolutionPacer({ dpr, onChange }: { dpr: number; onChange: (dpr: number) => void }) {
-  const s = useRef({ sum: 0, n: 0, smooth: 0, ceiling: Infinity })
+  const s = useRef({ sum: 0, n: 0, smooth: 0, ceiling: Infinity, age: 0 })
   useFrame((_, dt) => {
     const ms = dt * 1000
     const m = s.current
+    if ((m.age += Math.min(dt, 0.1)) < SETTLE) return
     if (ms > IGNORE_MS || document.hidden) { m.sum = 0; m.n = 0; return }
     m.sum += ms
     if (++m.n < WINDOW) return
