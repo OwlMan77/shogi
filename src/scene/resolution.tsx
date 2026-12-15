@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { atFullRate } from './pace'
 
 /** Canvas pixels per CSS pixel: never sharper than MAX or than the screen itself, never coarser than MIN. */
 const MAX = 1.75
@@ -28,7 +29,8 @@ export function ResolutionPacer({ dpr, onChange }: { dpr: number; onChange: (dpr
     const ms = dt * 1000
     const m = s.current
     if ((m.age += Math.min(dt, 0.1)) < SETTLE) return
-    if (ms > IGNORE_MS || document.hidden) { m.sum = 0; m.n = 0; return }
+    // Frames held to the idle rate say nothing about what the machine can do.
+    if (ms > IGNORE_MS || document.hidden || !atFullRate()) { m.sum = 0; m.n = 0; return }
     m.sum += ms
     if (++m.n < WINDOW) return
     const mean = m.sum / m.n

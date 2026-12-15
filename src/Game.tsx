@@ -7,6 +7,7 @@ import { Piece, moveTiming } from './pieces/Piece'
 import { AfterFrames, StartingModelsReady } from './pieces/Preload'
 import { Battlefield } from './scene/Battlefield'
 import { CLEAN_GROUP, PaintedLook } from './scene/PaintedLook'
+import { FramePacer, keepFullRate } from './scene/pace'
 import { ResolutionPacer, startingDpr } from './scene/resolution'
 import { ShadowPacer } from './scene/shadows'
 import { Detail, TopBar } from './Hud'
@@ -98,7 +99,8 @@ export default function Game({ onReady }: { onReady?: () => void }) {
 
   return (
     <div className="app">
-      <Canvas shadows camera={CAMERA} dpr={dpr}>
+      <Canvas shadows camera={CAMERA} dpr={dpr} frameloop="demand">
+        <FramePacer active={shogi.busy || fallen.length > 0 || !armiesLoaded} />
         <ResolutionPacer dpr={dpr} onChange={setDpr} />
         <ShadowPacer live={shogi.busy || fallen.length > 0 || !armiesLoaded} watch={game} />
         {painted && <PaintedLook />}
@@ -125,7 +127,7 @@ export default function Game({ onReady }: { onReady?: () => void }) {
             <Piece key={f.key} id={f.unit.id} side={f.unit.side} promoted={f.unit.promoted} position={[worldX(f.unit.col), worldZ(f.unit.row)]} dieAt={f.dieAt} />
           ))}
         </group>
-        <OrbitControls target={LOOK_AT} maxPolarAngle={1.45} minDistance={4} maxDistance={24} />
+        <OrbitControls onChange={() => keepFullRate(0.4)} target={LOOK_AT} maxPolarAngle={1.45} minDistance={4} maxDistance={24} />
       </Canvas>
 
       <TopBar shogi={shogi} other="tiles">
