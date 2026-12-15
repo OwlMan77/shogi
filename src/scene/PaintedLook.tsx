@@ -4,9 +4,11 @@ import * as THREE from 'three'
 import { shadowsLive } from './shadows'
 
 /**
- * A mock-up of a woodblock-print look, done as one pass over the finished frame:
- * flat bands of colour, ink outlines, paper grain, and distance fading into pale mist
- * under a graded sky. The lines of the board are inked in by the same pass.
+ * A painted look in the manner of an Edo scroll painted on silk, done as one pass over the
+ * finished frame. The silk is the ground of everything, sky included; greens lie on it as
+ * washes that thin out to bare silk; light and cast shadow are flattened away; outlines are
+ * fine ink; and bands of mist drift across the sky and the far hills. The lines of the board
+ * are inked in by the same pass.
  *
  * While mounted it takes over drawing the scene. Everything inside the scene's group named
  * CLEAN_GROUP (the pieces, their banners, the lit squares) is left out of the painting and
@@ -27,9 +29,12 @@ uniform mat4 unproject;
 uniform float halfBoard;
 varying vec2 vUv;
 
-const vec3 PAPER = vec3(0.93, 0.88, 0.76);
-const vec3 INK = vec3(0.13, 0.10, 0.09);
-const vec3 INDIGO = vec3(0.16, 0.27, 0.43);
+const vec3 SILK = vec3(0.85, 0.74, 0.55);
+const vec3 INK = vec3(0.17, 0.13, 0.10);
+const vec3 MALACHITE = vec3(0.36, 0.49, 0.31); // the green of grass and young leaves
+const vec3 PINE = vec3(0.13, 0.26, 0.22);      // the blue-green of dense foliage
+const vec3 HAZE = vec3(0.46, 0.47, 0.38);      // the grey-green of the mist bands
+const vec3 UMBER = vec3(0.56, 0.45, 0.31);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -52,30 +57,46 @@ vec3 shown(vec3 linear) {
 }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
+/** Long horizontal drifts, as the mist bands of a scroll are drawn: 0 where clear, 1 inside a band. */
+float drift(vec2 uv, float seed) {
+  return smoothstep(0.52, 0.74, fbm(vec2(uv.x * 1.7 + seed, uv.y * 24.0 + seed * 3.0)));
+}
+
 void main() {
   vec2 px = gl_FragCoord.xy;
   // A brush never runs dead straight: push every lookup a little off its pixel.
-  vec2 uv = vUv + (vec2(noise(px * 0.035), noise(px * 0.035 + 40.0)) - 0.5) * texel * 3.0;
+  vec2 uv = vUv + (vec2(noise(px * 0.035), noise(px * 0.035 + 40.0)) - 0.5) * texel * 2.0;
 
   // Wash: average a small neighbourhood so fine texture melts into areas of colour.
-  vec3 c = vec3(0.0);
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) c += shown(texture2D(tColor, uv + vec2(x, y) * texel * 1.1).rgb);
-  c /= 9.0;
-
-  // Flat bands of tone with a soft step between them, as a printer's few blocks would give.
-  float l = max(luma(c), 0.001);
-  float bands = 5.0;
-  float stepped = (floor(l * bands) + smoothstep(0.3, 0.7, fract(l * bands))) / bands;
-  c *= mix(1.0, (stepped + 0.06) / l, 0.8);
-  // Pigment on paper: slightly muted and warmed.
-  c = mix(vec3(luma(c)), c, 0.82);
-  c = mix(c, c * PAPER * 1.12, 0.6);
+  vec2 w = texel * 1.3;
+  vec3 c = shown((texture2D(tColor, uv).rgb * 2.0 + texture2D(tColor, uv + w).rgb + texture2D(tColor, uv - w).rgb
+    + texture2D(tColor, uv + vec2(w.x, -w.y)).rgb + texture2D(tColor, uv - vec2(w.x, -w.y)).rgb) / 6.0);
 
   float d = distanceAt(uv);
   bool sky = rawDepth(uv) > 0.99999;
+  vec4 hp = unproject * vec4(vUv * 2.0 - 1.0, rawDepth(vUv) * 2.0 - 1.0, 1.0);
+  vec3 wp = hp.xyz / hp.w;
 
-  // Ink lines where the distance jumps (silhouettes) and where the tone changes sharply.
-  vec2 o = texel * 1.3;
+  float l = max(luma(c), 0.001);
+  // How much this is grass or foliage rather than earth, cloth or wood.
+  float leaf = smoothstep(0.015, 0.09, c.g - max(c.r, c.b));
+
+  // Everything that is not green: local colour laid flat. Light and shade are pulled towards
+  // one middle tone, then the pigment is muted and takes the warmth of the silk under it.
+  vec3 local = c * (mix(l, 0.5, 0.5) / l);
+  local = mix(vec3(luma(local)), local, 0.68);
+  local = mix(local, local * SILK * 1.38, 0.75);
+
+  // Greens are a wash over bare silk. Where the scene is dark (under trees, in dense foliage)
+  // the pigment is laid thick and turns to pine; in open light it thins away to the silk,
+  // in drifts that follow the land and not the lighting.
+  float drifts = fbm(wp.xz * 0.21) * 0.65 + fbm(wp.xz * 0.9 + 7.0) * 0.35;
+  float pigment = clamp(smoothstep(0.6, 0.24, l) * 0.85 + (drifts - 0.5) * 1.5, 0.0, 1.0);
+  vec3 green = mix(SILK, mix(MALACHITE, PINE, smoothstep(0.36, 0.16, l)), pigment);
+  c = mix(local, green, leaf);
+
+  // Fine ink lines where the distance jumps (silhouettes) and where the tone changes sharply.
+  vec2 o = texel;
   float dl = distanceAt(uv - vec2(o.x, 0.0)), dr = distanceAt(uv + vec2(o.x, 0.0));
   float dd = distanceAt(uv - vec2(0.0, o.y)), du = distanceAt(uv + vec2(0.0, o.y));
   float jump = (abs(dl - d) + abs(dr - d) + abs(dd - d) + abs(du - d)) / min(d, 60.0);
@@ -84,17 +105,17 @@ void main() {
   float line = smoothstep(0.012, 0.035, bend) * smoothstep(0.01, 0.03, jump);
   float ll = luma(texture2D(tColor, uv - vec2(o.x, 0.0)).rgb), lr = luma(texture2D(tColor, uv + vec2(o.x, 0.0)).rgb);
   float ld = luma(texture2D(tColor, uv - vec2(0.0, o.y)).rgb), lu = luma(texture2D(tColor, uv + vec2(0.0, o.y)).rgb);
-  line = max(line, 0.35 * smoothstep(0.3, 0.6, abs(ll - lr) + abs(ld - lu)));
+  line = max(line, 0.25 * smoothstep(0.3, 0.6, abs(ll - lr) + abs(ld - lu)));
 
-  // Mist: the far hills thin out towards bare paper.
-  float mist = smoothstep(16.0, 62.0, d);
-  c = mix(c, PAPER * vec3(0.97, 0.98, 1.0), mist * 0.82);
-  line *= 1.0 - mist * 0.75;
+  // Distance: the far country thins to bare silk, and bands of mist lie across it.
+  float away = smoothstep(14.0, 58.0, d);
+  float band = drift(vUv, 0.0) * smoothstep(17.0, 32.0, d);
+  float veil = max(away * 0.85, band * 0.9);
+  c = mix(c, SILK, veil);
+  line *= 1.0 - veil;
 
   // The board: every line between squares is brushed in where the flat ground shows, heavier round the edge.
   float grid = 0.0;
-  vec4 hp = unproject * vec4(vUv * 2.0 - 1.0, rawDepth(vUv) * 2.0 - 1.0, 1.0);
-  vec3 wp = hp.xyz / hp.w;
   if (!sky && abs(wp.y) < 0.06 && max(abs(wp.x), abs(wp.z)) < halfBoard + 0.1) {
     vec2 soft = fwidth(wp.xz) * 1.2;
     vec2 at = wp.xz + (vec2(noise(wp.xz * 2.3), noise(wp.xz * 2.3 + 17.0)) - 0.5) * 0.03;
@@ -106,19 +127,20 @@ void main() {
   }
 
   if (sky) {
-    // Bokashi: a band of indigo wiped along the top of the print, fading down into the paper.
-    float band = smoothstep(0.62, 1.0, vUv.y + (fbm(px * 0.004) - 0.5) * 0.08);
-    c = mix(PAPER, INDIGO, band * band * 0.9);
+    // The sky is the silk itself, crossed by grey-green bands of mist and deepening to umber at the top.
+    c = mix(SILK, HAZE, drift(vUv, 5.0) * 0.4);
+    c = mix(c, UMBER, smoothstep(0.7, 1.0, vUv.y) * 0.4);
     line = 0.0;
   }
 
-  c = mix(c, INK, max(line * 0.82, grid * 0.9));
-  // Paper: fibres and blotches show through everything.
-  float grain = fbm(px * 0.55) * 0.6 + fbm(px * vec2(0.03, 0.2)) * 0.4;
-  c *= 0.9 + 0.14 * grain;
-  // The print darkens a touch towards its edges.
+  c = mix(c, INK, max(line * 0.7, grid * 0.9));
+  // Silk: the weave, and the uneven browning of age, show through everything.
+  float weave = sin(px.x * 2.1) * sin(px.y * 2.1);
+  float age = fbm(px * 0.011) * 0.6 + fbm(px * vec2(0.012, 0.3)) * 0.4;
+  c *= 0.93 + 0.025 * weave + 0.11 * age;
+  // The scroll darkens and browns a touch towards its edges.
   vec2 v = vUv - 0.5;
-  c *= 1.0 - 0.28 * dot(v, v);
+  c = mix(c, c * UMBER * 1.5, 0.55 * dot(v, v));
   gl_FragColor = vec4(c, 1.0);
   // Leave the scenery's depth behind, so what is drawn on top is hidden by whatever stands in front of it.
   gl_FragDepth = rawDepth(vUv);
