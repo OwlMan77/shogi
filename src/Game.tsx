@@ -5,6 +5,7 @@ import { PIECE_BY_ID, now, pieceInfo } from './pieces/data'
 import type { PieceId, Side } from './pieces/data'
 import { Piece, moveTiming } from './pieces/Piece'
 import { AfterFrames, StartingModelsReady } from './pieces/Preload'
+import { useMusicMuted } from './music'
 import { Battlefield } from './scene/Battlefield'
 import { chooseAction } from './game/ai'
 import type { Action } from './game/ai'
@@ -99,6 +100,7 @@ const SETTLE_FRAMES = 4
 /** onReady fires once both armies are on the board and have been drawn, so the scene can be revealed whole. */
 export default function Game({ onReady }: { onReady?: () => void }) {
   const [game, setGame] = useState<GameState>(firstGame)
+  const [musicMuted, toggleMusic] = useMusicMuted()
   // Pieces stay off the board until every starting model is ready, so they all arrive in one frame.
   const [armiesLoaded, setArmiesLoaded] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
@@ -218,6 +220,9 @@ export default function Game({ onReady }: { onReady?: () => void }) {
             {vsComputer ? 'Playing the computer' : 'Two players'}
           </button>
           <button type="button" onClick={restart}>New battle</button>
+          <button type="button" aria-pressed={!musicMuted} onClick={toggleMusic}>
+            {musicMuted ? 'Music off' : 'Music on'}
+          </button>
         </div>
       </header>
 

@@ -4,6 +4,7 @@ import './index.css'
 import Game from './Game.tsx'
 import Review from './Review.tsx'
 import { loadingDone, loadingFailed, loadingProgress } from './loading'
+import { armMusic } from './music'
 import { fetchStartingModels } from './pieces/models'
 import { preloadPromotedModels } from './pieces/Preload'
 
@@ -18,6 +19,7 @@ if (review) {
   // The whole battlefield has been drawn behind the loading screen: fade through to it.
   const ready = () => {
     loadingDone()
+    armMusic()
     window.setTimeout(preloadPromotedModels, 1500)
   }
   fetchStartingModels((fraction) => loadingProgress(fraction, `Gathering the armies… ${Math.round(fraction * 100)}%`))
