@@ -93,3 +93,83 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .hand-list { flex-direction: row; flex-wrap: wrap; }
   .hand .chip { width: auto; }
 }
+
+/* --- tile board: the flat view of shogi tiles, made for phones --- */
+.app.tiles {
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(ellipse at 50% 30%, #2b2d36 0%, #1b1c21 75%);
+  -webkit-tap-highlight-color: transparent;
+}
+.tiles .hud { position: static; padding: 8px 10px; }
+.tiles .hud.top { gap: 8px; align-items: center; }
+.tiles .hud.top > div:first-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tiles .hud.top h1 { font-size: 18px; text-shadow: none; }
+.tiles .hud.top .status { margin: 0; padding: 5px 10px; font-size: 14px; }
+.tiles .hud.top .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+.tiles .hud.top .actions button { padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+.tiles .detail { padding: 10px 12px; gap: 10px; min-height: 92px; align-items: center; }
+.tiles .detail-text { flex-basis: 200px; }
+.tiles .detail h2 { font-size: 16px; }
+.tiles .detail p { font-size: 13px; line-height: 1.35; }
+
+.komadai {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 50px; margin: 0 10px; padding: 3px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.komadai.gote { border-left: 5px solid #6fb3c9; }
+.komadai.sente { border-left: 5px solid #e2573a; }
+.komadai h2 { margin: 0 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.komadai .empty { margin: 0; font-size: 12px; color: var(--muted); }
+.held {
+  position: relative; width: 42px; height: 42px; padding: 0;
+  background: none; border: 2px solid transparent; border-radius: 8px; cursor: pointer;
+}
+.held:disabled { cursor: default; }
+.held[aria-pressed='true'] { border-color: var(--gold); background: rgba(255, 215, 106, 0.18); }
+.held .count {
+  position: absolute; right: -3px; bottom: -3px; min-width: 18px; padding: 0 4px;
+  background: #1b1c21; border: 1px solid var(--line); border-radius: 9px;
+  font-size: 12px; line-height: 16px; text-align: center;
+}
+
+.board-wrap { flex: 1; min-height: 0; padding: 6px 8px; container-type: size; display: grid; place-items: center; }
+.board {
+  position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+  background: linear-gradient(135deg, #e2b368 0%, #d6a455 50%, #dcae62 100%);
+  border-radius: 3px; box-shadow: 0 0 0 3px #5b4017, 0 6px 18px rgba(0, 0, 0, 0.5);
+  touch-action: manipulation;
+}
+.board-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cell { position: absolute; top: 0; left: 0; width: calc(100% / 9); height: calc(100% / 9); }
+.cell.last { background: rgba(255, 244, 160, 0.5); }
+.koma { padding: 0; background: none; border: 0; cursor: pointer; transition: transform 0.26s ease; }
+.koma:disabled { cursor: default; }
+.koma-face { display: block; width: 100%; height: 100%; transition: transform 0.15s ease; }
+.koma-face text { font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; }
+.koma-face.gote { transform: rotate(180deg); }
+.koma[aria-pressed='true'] { z-index: 1; }
+.koma[aria-pressed='true'] .koma-face { transform: translateY(-9%) scale(1.12); filter: drop-shadow(0 0 3px #fff3b0) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5)); }
+.koma[aria-pressed='true'] .koma-face.gote { transform: rotate(180deg) translateY(-9%) scale(1.12); }
+.koma:focus-visible, .target:focus-visible { outline-offset: -2px; }
+.target { z-index: 2; padding: 0; border: 0; cursor: pointer; background: rgba(255, 255, 255, 0.5); box-shadow: inset 0 0 0 1px rgba(74, 52, 19, 0.5); }
+.target.promote { background: rgba(255, 210, 63, 0.62); }
+.target.strike { background: rgba(255, 59, 31, 0.5); }
+
+/* A phone on its side: the board takes the full height, everything else sits beside it. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .app.tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 42%); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .tiles .board-wrap { grid-column: 1; grid-row: 1 / -1; }
+  .tiles .hud, .tiles .komadai { grid-column: 2; }
+  .tiles .komadai { margin: 3px 10px; }
+  .tiles .hud.top .actions { grid-template-columns: repeat(2, 1fr); }
+  .tiles .hud.top .actions button { min-height: 38px; }
+  .tiles .komadai { min-height: 46px; }
+  .tiles .hud.bottom { min-height: 0; overflow-y: auto; justify-content: flex-start; }
+  .tiles .detail { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .koma, .koma-face { transition: none; }
+}
