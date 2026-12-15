@@ -1,5 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// The interface faces, Latin letters only (the kanji use the device's own Mincho). The
+// latin-ext files hold the long vowels of romaji, ō and ū, and are fetched when first shown.
+import '@fontsource/kaisei-tokumin/latin-500.css'
+import '@fontsource/kaisei-tokumin/latin-700.css'
+import '@fontsource/kaisei-tokumin/latin-ext-500.css'
+import '@fontsource/kaisei-tokumin/latin-ext-700.css'
+import '@fontsource/zen-kaku-gothic-new/latin-500.css'
+import '@fontsource/zen-kaku-gothic-new/latin-700.css'
+import '@fontsource/zen-kaku-gothic-new/latin-ext-500.css'
+import '@fontsource/zen-kaku-gothic-new/latin-ext-700.css'
 import './index.css'
 import { loadingDone, loadingFailed, loadingProgress } from './loading'
 import { armMusic } from './music'
