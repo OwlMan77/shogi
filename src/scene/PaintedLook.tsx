@@ -11,9 +11,10 @@ import { shadowsLive } from './shadows'
  * are inked in by the same pass.
  *
  * While mounted it takes over drawing the scene. Everything inside the scene's group named
- * CLEAN_GROUP (the pieces, their banners, the lit squares) is left out of the painting and
- * drawn on top of it, untouched, so the game itself stays sharp against the painted country.
- * Each thing is drawn once: the clean group lives on its own layer while this is mounted.
+ * CLEAN_GROUP (the pieces, their banners, the rings and lit squares) is drawn apart from the
+ * scenery, on its own layer, and painted with a lighter hand: flat tones, muted pigment and a
+ * fine ink outline, but no wash or wobble, so the characters on the banners stay crisp.
+ * Each thing is still drawn once.
  */
 export const CLEAN_GROUP = 'clean'
 /** The layer the second, unpainted drawing looks at. */
@@ -22,6 +23,8 @@ const CLEAN_LAYER = 1
 const FRAGMENT = /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tDepth;
+uniform sampler2D tFig;      // the clean group alone, on a clear ground
+uniform sampler2D tFigDepth; // its depth, over the scenery's
 uniform vec2 texel;
 uniform float near;
 uniform float far;
@@ -45,10 +48,12 @@ float noise(vec2 p) {
 float fbm(vec2 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.1) + 0.2 * noise(p * 4.3); }
 
 float rawDepth(vec2 uv) { return texture2D(tDepth, uv).x; }
-float distanceAt(vec2 uv) {
-  float ndc = rawDepth(uv) * 2.0 - 1.0;
+float toDistance(float depth) {
+  float ndc = depth * 2.0 - 1.0;
   return 2.0 * near * far / (far + near - ndc * (far - near));
 }
+float distanceAt(vec2 uv) { return toDistance(rawDepth(uv)); }
+float figDistance(vec2 uv) { return toDistance(texture2D(tFigDepth, uv).x); }
 vec3 shown(vec3 linear) {
   #ifdef TONE_MAPPING
     linear = toneMapping(linear);
@@ -134,6 +139,30 @@ void main() {
   }
 
   c = mix(c, INK, max(line * 0.7, grid * 0.9));
+
+  // The figures: pieces, banners, rings. Their colour arrives already multiplied by its cover.
+  vec4 fig = texture2D(tFig, vUv);
+  vec2 e = texel;
+  float al = texture2D(tFig, vUv - vec2(e.x, 0.0)).a, ar = texture2D(tFig, vUv + vec2(e.x, 0.0)).a;
+  float ab = texture2D(tFig, vUv - vec2(0.0, e.y)).a, au = texture2D(tFig, vUv + vec2(0.0, e.y)).a;
+  if (fig.a + al + ar + ab + au > 0.004) {
+    vec3 f = shown(fig.rgb / max(fig.a, 0.001));
+    // Flat tones: four steps of light with a soft edge, pulled towards the middle, in place of modelled shading.
+    float fl = max(luma(f), 0.001);
+    float tone = (floor(fl * 4.0) + smoothstep(0.35, 0.65, fract(fl * 4.0))) / 4.0;
+    f *= mix(1.0, (mix(tone, 0.5, 0.34) + 0.07) / fl, 0.85);
+    f = mix(vec3(luma(f)), f, 0.8);
+    f = mix(f, f * SILK * 1.38, 0.55);
+    c = mix(c, f, fig.a);
+    // A fine line round every figure, and inside it wherever one part stands in front of another.
+    float outline = smoothstep(0.2, 0.55, max(max(abs(fig.a - al), abs(fig.a - ar)), max(abs(fig.a - ab), abs(fig.a - au))));
+    float fd = figDistance(vUv);
+    float fdl = figDistance(vUv - vec2(e.x, 0.0)), fdr = figDistance(vUv + vec2(e.x, 0.0));
+    float fdb = figDistance(vUv - vec2(0.0, e.y)), fdu = figDistance(vUv + vec2(0.0, e.y));
+    float fold = (abs(fdl + fdr - 2.0 * fd) + abs(fdb + fdu - 2.0 * fd)) / fd;
+    float inner = smoothstep(0.004, 0.012, fold) * step(0.9, fig.a);
+    c = mix(c, INK, max(outline * 0.75, inner * 0.6));
+  }
   // Silk: the weave, and the uneven browning of age, show through everything.
   float weave = sin(px.x * 2.1) * sin(px.y * 2.1);
   float age = fbm(px * 0.011) * 0.6 + fbm(px * vec2(0.012, 0.3)) * 0.4;
@@ -142,9 +171,14 @@ void main() {
   vec2 v = vUv - 0.5;
   c = mix(c, c * UMBER * 1.5, 0.55 * dot(v, v));
   gl_FragColor = vec4(c, 1.0);
-  // Leave the scenery's depth behind, so what is drawn on top is hidden by whatever stands in front of it.
-  gl_FragDepth = rawDepth(vUv);
 }
+`
+
+/** Lays the scenery's depth into the figures' buffer, so the figures are hidden by whatever stands in front of them. */
+const PRIME = /* glsl */ `
+uniform sampler2D tDepth;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4(0.0); gl_FragDepth = texture2D(tDepth, vUv).x; }
 `
 
 const VERTEX = /* glsl */ `
@@ -152,21 +186,35 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 
+const CLEAR = new THREE.Color()
+
 export function PaintedLook() {
   const { gl, scene, camera, size, viewport, raycaster } = useThree()
   const pass = useMemo(() => {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) })
+    const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) })
+    const target = buffer() // the scenery
+    const figures = buffer() // the clean group
+    const quadGeometry = new THREE.PlaneGeometry(2, 2)
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { tColor: { value: target.texture }, tDepth: { value: target.depthTexture }, texel: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 1000 }, unproject: { value: new THREE.Matrix4() }, halfBoard: { value: 4.5 } },
-      depthFunc: THREE.AlwaysDepth, // always drawn, and writes the depth it carries
+      uniforms: { tColor: { value: target.texture }, tDepth: { value: target.depthTexture }, tFig: { value: figures.texture }, tFigDepth: { value: figures.depthTexture }, texel: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 1000 }, unproject: { value: new THREE.Matrix4() }, halfBoard: { value: 4.5 } },
+      depthTest: false,
+      depthWrite: false,
     })
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
+    const prime = new THREE.Mesh(quadGeometry, new THREE.ShaderMaterial({
+      vertexShader: VERTEX,
+      fragmentShader: PRIME,
+      uniforms: { tDepth: { value: target.depthTexture } },
+      depthFunc: THREE.AlwaysDepth, // always drawn, and writes the depth it carries
+      colorWrite: false,
+    }))
+    prime.frustumCulled = false
+    const quad = new THREE.Mesh(quadGeometry, material)
     quad.frustumCulled = false
-    return { target, material, quad, camera: new THREE.Camera(), lights: [] as THREE.Light[], speck: new THREE.WebGLRenderTarget(1, 1) }
+    return { target, figures, prime, material, quad, camera: new THREE.Camera(), lights: [] as THREE.Light[], speck: new THREE.WebGLRenderTarget(1, 1) }
   }, [])
-  useEffect(() => () => { pass.target.dispose(); pass.speck.dispose(); pass.material.dispose(); pass.quad.geometry.dispose() }, [pass])
+  useEffect(() => () => { pass.target.dispose(); pass.figures.dispose(); pass.speck.dispose(); pass.material.dispose(); pass.prime.material.dispose(); pass.quad.geometry.dispose() }, [pass])
   useEffect(() => {
     raycaster.layers.enable(CLEAN_LAYER) // clicks must still find the pieces on their own layer
     return () => {
@@ -177,6 +225,7 @@ export function PaintedLook() {
   useEffect(() => {
     const w = Math.round(size.width * viewport.dpr), h = Math.round(size.height * viewport.dpr)
     pass.target.setSize(w, h)
+    pass.figures.setSize(w, h)
     pass.material.uniforms.texel.value.set(1 / w, 1 / h)
   }, [pass, size, viewport.dpr])
   // A priority above zero tells the canvas that this component does the drawing.
@@ -205,17 +254,26 @@ export function PaintedLook() {
     pass.material.uniforms.far.value = view.far
     gl.setRenderTarget(pass.target)
     gl.render(scene, camera)
+
+    // The clean group alone, on a clear ground, behind the scenery's depth and lit by the same lights.
+    const alpha = gl.getClearAlpha()
+    gl.getClearColor(CLEAR)
+    gl.setRenderTarget(pass.figures)
+    gl.setClearColor(0x000000, 0)
+    gl.clear()
+    gl.autoClear = false
+    gl.render(pass.prime, pass.camera)
+    if (clean) {
+      camera.layers.set(CLEAN_LAYER)
+      gl.render(scene, camera)
+    }
+    gl.autoClear = autoClear
+    gl.setClearColor(CLEAR, alpha)
+
+    // Both, painted, onto the screen.
     gl.setRenderTarget(null)
     pass.material.uniforms.unproject.value.multiplyMatrices(view.matrixWorld, view.projectionMatrixInverse)
     gl.render(pass.quad, pass.camera)
-
-    // The clean group over the painting, lit by the same lights.
-    if (clean) {
-      gl.autoClear = false
-      camera.layers.set(CLEAN_LAYER)
-      gl.render(scene, camera)
-      gl.autoClear = autoClear
-    }
     camera.layers.mask = mask
     gl.shadowMap.autoUpdate = autoUpdate
   }, 1)
