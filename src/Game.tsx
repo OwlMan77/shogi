@@ -187,7 +187,7 @@ export default function Game({ onReady }: { onReady?: () => void }) {
   return (
     <div className="app">
       <Canvas shadows camera={CAMERA} dpr={[1, 1.75]}>
-        <Battlefield />
+        <Battlefield flying={game.winner ?? game.turn} />
         {!armiesLoaded && <Suspense fallback={null}><StartingModelsReady onReady={() => setArmiesLoaded(true)} /></Suspense>}
         {armiesLoaded && onReady && <AfterFrames count={SETTLE_FRAMES} onDone={onReady} />}
         <Targets squares={pending ? [] : targets} unit={selectedUnit} units={game.units} onPick={pickSquare} />

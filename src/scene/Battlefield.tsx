@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Environment, Lightformer, Sky } from '@react-three/drei'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { approach } from '../pieces/parts'
 import { PALETTE } from '../pieces/data'
 import type { Side } from '../pieces/data'
 import { SIZE, ZONE } from '../game/rules'
@@ -116,7 +118,7 @@ function Ground() {
 }
 
 /** The grid, scored into the earth, and each army's camp: the rows where the enemy promotes. */
-function Markings() {
+function Markings({ flying }: { flying?: Side }) {
   const lines = useMemo(() => {
     const pts: number[] = []
     for (let i = 0; i <= SIZE; i++) {
@@ -132,14 +134,14 @@ function Markings() {
       <lineSegments geometry={lines} renderOrder={2}>
         <lineBasicMaterial color="#2c2416" transparent opacity={0.55} />
       </lineSegments>
-      <Camp side="sente" />
-      <Camp side="gote" />
+      <Camp side="sente" raised={!flying || flying === 'sente'} />
+      <Camp side="gote" raised={!flying || flying === 'gote'} />
     </group>
   )
 }
 
 /** One army's camp: tinted ground, a line of stakes at its edge, a curtain wall and banners behind. */
-function Camp({ side }: { side: Side }) {
+function Camp({ side, raised }: { side: Side; raised: boolean }) {
   const { accent } = PALETTE[side]
   const dir = side === 'sente' ? -1 : 1 // sente camps at low z
   const zEdge = dir * (HALF - ZONE)
@@ -198,19 +200,41 @@ function Camp({ side }: { side: Side }) {
           <meshStandardMaterial color="#4f3a24" roughness={0.9} />
         </mesh>
       ))}
+      {/* Turn banners stand at the two ends of the camp's front line, where both armies' are in view. */}
       {[-1, 1].map((k) => (
-        <group key={k} position={[k * (HALF + 1.3), 0, zBack + dir * 0.5]}>
+        <group key={k} position={[k * (HALF + 0.7), 0, zEdge]}>
           <mesh position={[0, 1.5, 0]} castShadow>
             <cylinderGeometry args={[0.025, 0.03, 3, 6]} />
             <meshStandardMaterial color="#4f3a24" roughness={0.9} />
           </mesh>
-          <mesh position={[0.24, 2.2, 0]} castShadow>
-            <planeGeometry args={[0.44, 1.5]} />
-            <meshStandardMaterial color={accent} roughness={0.9} side={THREE.DoubleSide} />
-          </mesh>
+          <Flag color={accent} raised={raised} outward={k} />
         </group>
       ))}
     </group>
+  )
+}
+
+const FLAG_HEIGHT = 1.5
+const FLAG_TOP = 2.95 // just under the tip of the 3-unit pole
+
+/** A banner hoisted to the top of its pole while raised, and run down to nothing at the foot otherwise. */
+function Flag({ color, raised, outward }: { color: string; raised: boolean; outward: number }) {
+  const cloth = useRef<THREE.Mesh>(null!)
+  const hoist = useRef(raised ? 1 : 0)
+  useFrame((_, dt) => {
+    hoist.current = approach(hoist.current, raised ? 1 : 0, dt, 4)
+    const h = hoist.current
+    // The top edge travels up the pole and the cloth unfurls beneath it.
+    const top = 0.1 + (FLAG_TOP - 0.1) * h
+    cloth.current.scale.y = Math.max(h, 0.001)
+    cloth.current.position.y = top - (FLAG_HEIGHT * h) / 2
+    cloth.current.visible = h > 0.01
+  })
+  return (
+    <mesh ref={cloth} position={[outward * 0.24, FLAG_TOP - FLAG_HEIGHT / 2, 0]} castShadow>
+      <planeGeometry args={[0.44, FLAG_HEIGHT]} />
+      <meshStandardMaterial color={color} roughness={0.9} side={THREE.DoubleSide} />
+    </mesh>
   )
 }
 
@@ -274,7 +298,8 @@ function Scenery() {
   )
 }
 
-export function Battlefield() {
+/** `flying` names the army whose banners are raised: the side to move. Without it both fly. */
+export function Battlefield({ flying }: { flying?: Side }) {
   return (
     <group>
       <Sky distance={4500} sunPosition={[-40, 26, -45]} turbidity={7} rayleigh={1.6} mieCoefficient={0.006} mieDirectionalG={0.85} />
@@ -306,7 +331,7 @@ export function Battlefield() {
         shadow-bias={-0.0004}
       />
       <Ground />
-      <Markings />
+      <Markings flying={flying} />
       <Scenery />
     </group>
   )
