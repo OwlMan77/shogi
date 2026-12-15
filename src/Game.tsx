@@ -7,6 +7,8 @@ import { Piece, moveTiming } from './pieces/Piece'
 import { AfterFrames, StartingModelsReady } from './pieces/Preload'
 import { Battlefield } from './scene/Battlefield'
 import { CLEAN_GROUP, PaintedLook } from './scene/PaintedLook'
+import { ResolutionPacer, startingDpr } from './scene/resolution'
+import { ShadowPacer } from './scene/shadows'
 import { Detail, TopBar } from './Hud'
 import { SIZE, canPromote, hand, unitAt } from './game/rules'
 import type { Game as GameState, Square, Unit } from './game/rules'
@@ -90,11 +92,15 @@ export default function Game({ onReady }: { onReady?: () => void }) {
   // Pieces stay off the board until every starting model is ready, so they all arrive in one frame.
   const [armiesLoaded, setArmiesLoaded] = useState(false)
   // A mock-up of a woodblock-print look; ?style=painted starts with it on.
+  // Resolution follows the frame rate: see ResolutionPacer.
+  const [dpr, setDpr] = useState(startingDpr)
   const [painted, setPainted] = useState(() => new URLSearchParams(location.search).get('style') === 'painted')
 
   return (
     <div className="app">
-      <Canvas shadows camera={CAMERA} dpr={[1, 1.75]}>
+      <Canvas shadows camera={CAMERA} dpr={dpr}>
+        <ResolutionPacer dpr={dpr} onChange={setDpr} />
+        <ShadowPacer live={shogi.busy || fallen.length > 0 || !armiesLoaded} watch={game} />
         {painted && <PaintedLook />}
         <Battlefield flying={game.winner ?? game.turn} />
         {!armiesLoaded && <Suspense fallback={null}><StartingModelsReady onReady={() => setArmiesLoaded(true)} /></Suspense>}

@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "optimize-models": "node scripts/optimize-models.mjs"
+    "optimize-models": "node scripts/optimize-models.mjs",
+    "simplify-models": "node scripts/simplify-models.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

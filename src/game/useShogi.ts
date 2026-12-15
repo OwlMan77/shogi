@@ -108,6 +108,8 @@ export function useShogi(timing: (mover: Unit, distance: number, capture: boolea
   const check = !game.winner && inCheck(game.units, game.turn)
   return {
     game, selection, selectedUnit, pending, fallen, last, vsComputer, humanTurn, targets, check,
+    /** True while a move is being shown; input is held until it is over. */
+    busy,
     pendingUnit: pending ? game.units.find((u) => u.uid === pending.uid)! : null,
     /** The piece the detail panel should describe, if any. */
     info: selectedUnit ? pieceInfo(selectedUnit.id, selectedUnit.promoted) : selection?.kind === 'drop' ? PIECE_BY_ID[selection.id] : null,

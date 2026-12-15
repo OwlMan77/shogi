@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { shadowsLive } from './shadows'
 
 /**
  * A mock-up of a woodblock-print look, done as one pass over the finished frame:
@@ -8,8 +9,9 @@ import * as THREE from 'three'
  * under a graded sky. The lines of the board are inked in by the same pass.
  *
  * While mounted it takes over drawing the scene. Everything inside the scene's group named
- * CLEAN_GROUP (the pieces, their banners, the lit squares) is then drawn again on top,
- * untouched, so the game itself stays sharp against the painted country.
+ * CLEAN_GROUP (the pieces, their banners, the lit squares) is left out of the painting and
+ * drawn on top of it, untouched, so the game itself stays sharp against the painted country.
+ * Each thing is drawn once: the clean group lives on its own layer while this is mounted.
  */
 export const CLEAN_GROUP = 'clean'
 /** The layer the second, unpainted drawing looks at. */
@@ -118,10 +120,8 @@ void main() {
   vec2 v = vUv - 0.5;
   c *= 1.0 - 0.28 * dot(v, v);
   gl_FragColor = vec4(c, 1.0);
-  // Leave the scene's depth behind, a touch further off, so what is drawn on top is hidden
-  // by whatever stands in front of it but never fights the painted copy of itself.
-  float back = distanceAt(vUv) * 1.012 + 0.03;
-  gl_FragDepth = sky ? 1.0 : clamp(0.5 + 0.5 * (far + near - 2.0 * near * far / back) / (far - near), 0.0, 1.0);
+  // Leave the scenery's depth behind, so what is drawn on top is hidden by whatever stands in front of it.
+  gl_FragDepth = rawDepth(vUv);
 }
 `
 
@@ -131,7 +131,7 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 
 export function PaintedLook() {
-  const { gl, scene, camera, size, viewport } = useThree()
+  const { gl, scene, camera, size, viewport, raycaster } = useThree()
   const pass = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) })
     const material = new THREE.ShaderMaterial({
@@ -142,9 +142,16 @@ export function PaintedLook() {
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
     quad.frustumCulled = false
-    return { target, material, quad, camera: new THREE.Camera(), lights: [] as THREE.Object3D[] }
+    return { target, material, quad, camera: new THREE.Camera(), lights: [] as THREE.Light[], speck: new THREE.WebGLRenderTarget(1, 1) }
   }, [])
-  useEffect(() => () => { pass.target.dispose(); pass.material.dispose(); pass.quad.geometry.dispose() }, [pass])
+  useEffect(() => () => { pass.target.dispose(); pass.speck.dispose(); pass.material.dispose(); pass.quad.geometry.dispose() }, [pass])
+  useEffect(() => {
+    raycaster.layers.enable(CLEAN_LAYER) // clicks must still find the pieces on their own layer
+    return () => {
+      raycaster.layers.disable(CLEAN_LAYER)
+      scene.getObjectByName(CLEAN_GROUP)?.traverse((o) => o.layers.set(0))
+    }
+  }, [scene, raycaster])
   useEffect(() => {
     const w = Math.round(size.width * viewport.dpr), h = Math.round(size.height * viewport.dpr)
     pass.target.setSize(w, h)
@@ -153,6 +160,25 @@ export function PaintedLook() {
   // A priority above zero tells the canvas that this component does the drawing.
   useFrame(() => {
     const view = camera as THREE.PerspectiveCamera
+    const clean = scene.getObjectByName(CLEAN_GROUP)
+    clean?.traverse((o) => o.layers.set(CLEAN_LAYER))
+    if (!pass.lights.length) scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(CLEAN_LAYER); pass.lights.push(o as THREE.Light) } })
+    const { autoClear } = gl, { autoUpdate } = gl.shadowMap, { mask } = camera.layers
+
+    // Shadows first, and only when something is moving. They need the scenery and the pieces
+    // together, and are only redone as part of drawing a view that shows both: so draw that
+    // view into a single pixel, which costs next to nothing beyond the shadows themselves.
+    gl.shadowMap.autoUpdate = false
+    if (shadowsLive()) {
+      camera.layers.enable(CLEAN_LAYER)
+      gl.shadowMap.needsUpdate = true
+      gl.setRenderTarget(pass.speck)
+      gl.render(scene, camera)
+    }
+    gl.shadowMap.needsUpdate = false
+
+    // The scenery alone, painted.
+    camera.layers.set(0)
     pass.material.uniforms.near.value = view.near
     pass.material.uniforms.far.value = view.far
     gl.setRenderTarget(pass.target)
@@ -161,19 +187,15 @@ export function PaintedLook() {
     pass.material.uniforms.unproject.value.multiplyMatrices(view.matrixWorld, view.projectionMatrixInverse)
     gl.render(pass.quad, pass.camera)
 
-    // Second drawing: only the clean group, lit by the same lights, over the painting.
-    const clean = scene.getObjectByName(CLEAN_GROUP)
-    if (!clean) return
-    clean.traverse((o) => o.layers.enable(CLEAN_LAYER))
-    if (!pass.lights.length) scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(CLEAN_LAYER); pass.lights.push(o) } })
-    const { autoClear } = gl, { autoUpdate } = gl.shadowMap, { mask } = camera.layers
-    gl.autoClear = false
-    gl.shadowMap.autoUpdate = false // the shadows were drawn for the painting a moment ago
-    camera.layers.set(CLEAN_LAYER)
-    gl.render(scene, camera)
+    // The clean group over the painting, lit by the same lights.
+    if (clean) {
+      gl.autoClear = false
+      camera.layers.set(CLEAN_LAYER)
+      gl.render(scene, camera)
+      gl.autoClear = autoClear
+    }
     camera.layers.mask = mask
     gl.shadowMap.autoUpdate = autoUpdate
-    gl.autoClear = autoClear
   }, 1)
   return null
 }
