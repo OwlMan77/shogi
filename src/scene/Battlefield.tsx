@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Environment, Lightformer, Sky } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { approach } from '../pieces/parts'
 import { PALETTE } from '../pieces/data'
 import type { Side } from '../pieces/data'
@@ -238,19 +239,103 @@ function Flag({ color, raised, outward }: { color: string; raised: boolean; outw
   )
 }
 
-/** Pines and boulders scattered over the hills, kept clear of the field and the default camera. */
+/** Smooth lumps for breaking up a regular shape; the same point always gets the same value. */
+function lumps(x: number, y: number, z: number) {
+  return Math.sin(x * 2.3 + 1.1) * Math.sin(y * 1.9 + 0.4) * Math.sin(z * 2.7 + 2.2)
+    + 0.5 * Math.sin(x * 5.1 + 0.3) * Math.sin(y * 4.3 + 1.7) * Math.sin(z * 4.7 + 0.9)
+}
+
+/** Paints each vertex with a brightness; the instance colour multiplies it. */
+function shade(g: THREE.BufferGeometry, at: (x: number, y: number, z: number, normalY: number) => [number, number, number]) {
+  const p = g.attributes.position, n = g.attributes.normal
+  const colors = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) colors.set(at(p.getX(i), p.getY(i), p.getZ(i), n.getY(i)), i * 3)
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return g
+}
+
+/** A pine crown one unit tall and one unit in radius: five ragged skirts of boughs, each drooping over the next. */
+function pineGeometry() {
+  const tiers: THREE.BufferGeometry[] = []
+  const TIERS = 5
+  for (let t = 0; t < TIERS; t++) {
+    const k = t / (TIERS - 1) // 0 at the bottom skirt, 1 at the tip
+    const radius = 1 - 0.72 * k
+    const height = 0.4 - 0.08 * k
+    const g = new THREE.ConeGeometry(radius, height, 9, 1)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      if (y > 0) continue // leave the tip of each skirt alone
+      // Uneven boughs: the rim wanders in and out and sags by different amounts around the tree.
+      const a = Math.atan2(z, x)
+      const reach = 1 + 0.16 * Math.sin(a * 3 + t * 1.9) + 0.1 * Math.sin(a * 5 + t * 0.7)
+      p.setXYZ(i, x * reach, y - 0.05 * (1 + Math.sin(a * 2 + t)), z * reach)
+    }
+    g.rotateY(t * 0.7)
+    g.translate(0, -0.5 + height / 2 + k * 0.62, 0)
+    g.computeVertexNormals()
+    // Dark in the shade under each skirt, lighter towards its tip and up the tree.
+    const base = -0.5 + k * 0.62
+    tiers.push(shade(g, (_x, y) => { const v = 0.62 + 0.7 * ((y - base) / height) + 0.25 * k; return [v, v, v] }))
+  }
+  return mergeGeometries(tiers)!
+}
+
+/** A broadleaf crown about one unit across: a few overlapping lumpy clumps of foliage. */
+function canopyGeometry() {
+  const clumps: [number, number, number, number][] = [[0, 0, 0, 0.62], [0.42, -0.08, 0.12, 0.44], [-0.38, -0.04, -0.2, 0.46], [0.05, 0.3, -0.12, 0.42], [-0.1, -0.06, 0.4, 0.4]]
+  const parts = clumps.map(([cx, cy, cz, radius]) => {
+    const g = new THREE.IcosahedronGeometry(radius, 1)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + cx, y = p.getY(i) + cy, z = p.getZ(i) + cz
+      const swell = 1 + 0.16 * lumps(x * 2, y * 2, z * 2)
+      p.setXYZ(i, cx + (x - cx) * swell, cy + (y - cy) * swell * 0.85, cz + (z - cz) * swell)
+    }
+    g.computeVertexNormals()
+    return shade(g, (_x, y) => { const v = 0.7 + 0.75 * (y + 0.4); return [v, v, v] })
+  })
+  return mergeGeometries(parts)!
+}
+
+/** A boulder: a lumpy, slightly flattened stone with darker undersides and moss where it faces the sky. */
+function boulderGeometry() {
+  const g = new THREE.IcosahedronGeometry(1, 2)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const swell = 1 + 0.2 * lumps(x, y, z) + 0.07 * lumps(x * 2.6, y * 2.6, z * 2.6)
+    p.setXYZ(i, x * swell, Math.max(y * swell, -0.55) * 0.8, z * swell)
+  }
+  g.computeVertexNormals()
+  return shade(g, (x, y, z, up) => {
+    const grain = 0.86 + 0.14 * lumps(x * 3.1, y * 3.1, z * 3.1)
+    const light = (0.62 + 0.38 * Math.min(1, y + 0.8)) * grain
+    const moss = THREE.MathUtils.smoothstep(up + 0.25 * lumps(x * 2, y * 2, z * 2), 0.55, 0.9) * 0.7
+    return [light * (1 - 0.42 * moss), light * (1 - 0.1 * moss), light * (1 - 0.6 * moss)]
+  })
+}
+
+/** Pines, broadleaf trees and mossy boulders over the hills, kept clear of the field and the default camera. */
 function Scenery() {
   const trunks = useRef<THREE.InstancedMesh>(null!)
-  const crowns = useRef<THREE.InstancedMesh>(null!)
+  const pines = useRef<THREE.InstancedMesh>(null!)
+  const canopies = useRef<THREE.InstancedMesh>(null!)
   const rocks = useRef<THREE.InstancedMesh>(null!)
-  const TREES = 220
-  const ROCKS = 60
+  const PINES = 175
+  const BROADLEAF = 45
+  const ROCKS = 90
+  const pine = useMemo(pineGeometry, [])
+  const canopy = useMemo(canopyGeometry, [])
+  const boulder = useMemo(boulderGeometry, [])
   useLayoutEffect(() => {
     const r = rng(99)
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
     const s = new THREE.Vector3()
     const p = new THREE.Vector3()
+    const tint = new THREE.Color()
     const spot = (min: number, max: number) => {
       for (;;) {
         const a = r() * Math.PI * 2
@@ -260,39 +345,59 @@ function Scenery() {
         if (!inView) return p.set(x, groundHeight(x, z), z)
       }
     }
-    for (let i = 0; i < TREES; i++) {
+    for (let i = 0; i < PINES; i++) {
       spot(HALF + 6.5, 62)
-      const h = 1.6 + r() * 2.4
-      q.setFromEuler(new THREE.Euler(0, r() * Math.PI, 0))
-      m.compose(p.clone().setY(p.y + h * 0.18), q, s.set(1, h * 0.4, 1))
+      const h = 1.8 + r() * 2.6
+      const girth = 0.36 + r() * 0.12
+      q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.08, r() * Math.PI * 2, (r() - 0.5) * 0.08))
+      m.compose(p.clone().setY(p.y + h * 0.2), q, s.set(1, h * 0.44, 1))
       trunks.current.setMatrixAt(i, m)
-      m.compose(p.clone().setY(p.y + h * 0.72), q, s.set(h * 0.42, h, h * 0.42))
-      crowns.current.setMatrixAt(i, m)
-      crowns.current.setColorAt(i, new THREE.Color().setHSL(0.29 + r() * 0.06, 0.35 + r() * 0.15, 0.045 + r() * 0.04))
+      m.compose(p.clone().setY(p.y + h * 0.7), q, s.set(h * girth, h, h * girth))
+      pines.current.setMatrixAt(i, m)
+      pines.current.setColorAt(i, tint.setHSL(0.27 + r() * 0.09, 0.32 + r() * 0.2, 0.05 + r() * 0.045))
+    }
+    for (let i = 0; i < BROADLEAF; i++) {
+      spot(HALF + 6.5, 55)
+      const h = 1.5 + r() * 1.5
+      q.setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0))
+      m.compose(p.clone().setY(p.y + h * 0.3), q, s.set(1.25, h * 0.62, 1.25))
+      trunks.current.setMatrixAt(PINES + i, m)
+      const w = h * (0.85 + r() * 0.35)
+      m.compose(p.clone().setY(p.y + h * 0.82), q, s.set(w, w * (0.8 + r() * 0.25), w))
+      canopies.current.setMatrixAt(i, m)
+      // Mostly summer greens, with the odd maple already turned.
+      const turned = r() < 0.22
+      canopies.current.setColorAt(i, turned
+        ? tint.setHSL(0.02 + r() * 0.07, 0.6 + r() * 0.2, 0.16 + r() * 0.06)
+        : tint.setHSL(0.22 + r() * 0.08, 0.4 + r() * 0.2, 0.09 + r() * 0.06))
     }
     for (let i = 0; i < ROCKS; i++) {
-      spot(HALF + 2.6, 40)
-      const k = 0.12 + r() * 0.32
-      q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3))
-      m.compose(p.clone().setY(p.y + k * 0.25), q, s.set(k * (0.8 + r()), k * (0.5 + r() * 0.5), k * (0.8 + r())))
+      // Every third stone sits beside the one before it, so boulders gather in small outcrops.
+      if (i % 3 === 0) spot(HALF + 2.6, 40)
+      else { const x = p.x + (r() - 0.5) * 1.3, z = p.z + (r() - 0.5) * 1.3; p.set(x, groundHeight(x, z), z) }
+      const k = (i % 3 === 0 ? 0.2 + r() * 0.34 : 0.07 + r() * 0.14)
+      q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5))
+      m.compose(p.clone().setY(p.y + k * 0.18), q, s.set(k * (0.8 + r() * 0.8), k * (0.6 + r() * 0.5), k * (0.8 + r() * 0.8)))
       rocks.current.setMatrixAt(i, m)
+      rocks.current.setColorAt(i, tint.setHSL(0.08 + r() * 0.06, 0.04 + r() * 0.08, 0.2 + r() * 0.12))
     }
-    for (const mesh of [trunks.current, crowns.current, rocks.current]) mesh.instanceMatrix.needsUpdate = true
-    crowns.current.instanceColor!.needsUpdate = true
+    for (const mesh of [trunks.current, pines.current, canopies.current, rocks.current]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of [pines.current, canopies.current, rocks.current]) mesh.instanceColor!.needsUpdate = true
   }, [])
   return (
     <group>
-      <instancedMesh ref={trunks} args={[undefined, undefined, TREES]} castShadow>
-        <cylinderGeometry args={[0.09, 0.13, 1, 6]} />
+      <instancedMesh ref={trunks} args={[undefined, undefined, PINES + BROADLEAF]} castShadow>
+        <cylinderGeometry args={[0.06, 0.13, 1, 6]} />
         <meshStandardMaterial color="#4a3622" roughness={1} />
       </instancedMesh>
-      <instancedMesh ref={crowns} args={[undefined, undefined, TREES]} castShadow>
-        <coneGeometry args={[1, 1, 7]} />
-        <meshStandardMaterial roughness={1} flatShading />
+      <instancedMesh ref={pines} args={[pine, undefined, PINES]} castShadow>
+        <meshStandardMaterial roughness={1} flatShading vertexColors />
       </instancedMesh>
-      <instancedMesh ref={rocks} args={[undefined, undefined, ROCKS]} castShadow receiveShadow>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#77756c" roughness={1} flatShading />
+      <instancedMesh ref={canopies} args={[canopy, undefined, BROADLEAF]} castShadow>
+        <meshStandardMaterial roughness={1} flatShading vertexColors />
+      </instancedMesh>
+      <instancedMesh ref={rocks} args={[boulder, undefined, ROCKS]} castShadow receiveShadow>
+        <meshStandardMaterial roughness={1} flatShading vertexColors />
       </instancedMesh>
     </group>
   )
