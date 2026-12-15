@@ -97,6 +97,68 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .hand .chip { width: auto; }
 }
 
+/* --- the battlefield on a phone: played sideways --- */
+.menu-toggle {
+  display: none; min-height: 40px; padding: 6px 14px;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.turn { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .field { -webkit-tap-highlight-color: transparent; }
+  .field .hud { padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
+  .field .hud.top { flex-wrap: nowrap; align-items: center; }
+  .field .hud.top > div:first-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .field .hud.top h1 { font-size: 18px; }
+  .field .hud.top .status { margin: 0; padding: 4px 10px; font-size: 13px; }
+  /* The buttons fold away behind Menu, so the board keeps the screen. */
+  .field .menu-toggle { display: block; }
+  .field .hud.top .actions { display: none; }
+  .field .hud.top.menu-open .actions {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    position: absolute; z-index: 3; top: 54px; right: max(12px, env(safe-area-inset-right));
+    padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .field .hud.top .actions button { min-height: 40px; padding: 6px 10px; font-size: 13px; }
+
+  /* Reserves: a short strip of kanji down the right edge, and nothing at all while empty. */
+  .field .hand { left: auto; right: max(12px, env(safe-area-inset-right)); width: 124px; padding: 6px 8px; }
+  .field .hand:has(.empty) { display: none; }
+  .field .hand.gote { top: 56px; }
+  .field .hand.sente { bottom: max(10px, env(safe-area-inset-bottom)); }
+  .field .hand h2 { margin-bottom: 4px; font-size: 10px; }
+  .field .hand-list { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .field .hand .chip { width: auto; min-height: 40px; padding: 4px 7px; gap: 4px; }
+  .field .hand .kanji { font-size: 20px; }
+  .field .chip-name { display: none; }
+
+  /* The rule of the chosen piece sits small in the bottom left corner; the how-to-play text is left out. */
+  .field .hud.bottom { right: auto; max-width: min(58%, 470px); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .field .detail { padding: 7px 10px; gap: 8px; }
+  .field .detail.help { display: none; }
+  .field .detail-text { flex-basis: 200px; }
+  .field .detail h2 { font-size: 15px; }
+  .field .romaji { font-size: 12px; }
+  .field .detail p { font-size: 12px; line-height: 1.3; }
+  .field .detail .figure { font-size: 11px; }
+  .field .detail .actions button { min-height: 40px; padding: 6px 10px; font-size: 13px; }
+}
+
+/* A phone held upright: ask for it to be turned. */
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .turn {
+    position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(ellipse at 50% 35%, #2b2d36 0%, #1b1c21 70%); text-align: center;
+  }
+  .turn-box { max-width: 320px; }
+  .turn-sign { margin: 0; font-size: 64px; line-height: 1; color: var(--accent); transform: rotate(90deg); }
+  .turn h2 { margin: 12px 0 6px; font-family: var(--display); font-size: 24px; }
+  .turn p { margin: 0 0 20px; color: var(--muted); font-size: 15px; }
+  .turn .actions { justify-content: center; }
+}
+
 /* --- tile board: the flat view of shogi tiles, made for phones --- */
 .app.tiles {
   display: flex; flex-direction: column;

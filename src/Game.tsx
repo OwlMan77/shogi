@@ -10,7 +10,7 @@ import { CLEAN_GROUP, PaintedLook } from './scene/PaintedLook'
 import { FramePacer, keepFullRate } from './scene/pace'
 import { ResolutionPacer, startingDpr } from './scene/resolution'
 import { ShadowPacer } from './scene/shadows'
-import { Detail, TopBar } from './Hud'
+import { Detail, TopBar, switchView } from './Hud'
 import { SIZE, canPromote, hand, unitAt } from './game/rules'
 import type { Game as GameState, Square, Unit } from './game/rules'
 import { SIDE_NAME, useShogi } from './game/useShogi'
@@ -86,6 +86,17 @@ const SETTLE_FRAMES = 4
 
 const timing = (mover: Unit, distance: number, capture: boolean) => moveTiming(distance, mover.id === 'N' && !mover.promoted, capture)
 
+/** Android can be turned on its side from a button; an iPhone cannot, and its owner turns it by hand. */
+const canLock = typeof document.documentElement.requestFullscreen === 'function' && 'orientation' in screen && 'lock' in screen.orientation
+async function lockLandscape() {
+  try {
+    await document.documentElement.requestFullscreen()
+    await (screen.orientation as unknown as { lock: (o: string) => Promise<void> }).lock('landscape')
+  } catch {
+    // The browser would not: the request to turn the phone stays on screen.
+  }
+}
+
 /** The 3D battlefield. onReady fires once both armies are on the board and have been drawn, so the scene can be revealed whole. */
 export default function Game({ onReady }: { onReady?: () => void }) {
   const shogi = useShogi(timing)
@@ -98,7 +109,7 @@ export default function Game({ onReady }: { onReady?: () => void }) {
   const [painted, setPainted] = useState(() => new URLSearchParams(location.search).get('style') === 'painted')
 
   return (
-    <div className="app">
+    <div className="app field">
       <Canvas shadows camera={CAMERA} dpr={dpr} frameloop="demand">
         <FramePacer active={shogi.busy || fallen.length > 0 || !armiesLoaded} />
         <ResolutionPacer dpr={dpr} onChange={setDpr} />
@@ -138,6 +149,19 @@ export default function Game({ onReady }: { onReady?: () => void }) {
       <Hand game={game} side="sente" selection={selection} enabled={humanTurn && game.turn === 'sente'} onPick={shogi.selectDrop} />
 
       <Detail shogi={shogi} />
+
+      {/* Shown by index.css only on a phone held upright: the battlefield is laid out for a wide screen. */}
+      <div className="turn">
+        <div className="turn-box">
+          <p className="turn-sign" aria-hidden="true">⟳</p>
+          <h2>Turn your phone sideways</h2>
+          <p>The battlefield is played in landscape.</p>
+          <div className="actions">
+            {canLock && <button type="button" onClick={lockLandscape}>Go full screen</button>}
+            <button type="button" onClick={() => switchView('tiles')}>Use the tile board</button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

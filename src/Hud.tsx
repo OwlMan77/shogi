@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { PIECE_BY_ID } from './pieces/data'
 import { inPromotionZone } from './game/rules'
@@ -5,7 +6,7 @@ import type { Shogi } from './game/useShogi'
 import { useMusicMuted } from './music'
 
 /** Opens the other way of showing the game: the 3D battlefield or the flat board of tiles. */
-function switchView(view: '3d' | 'tiles') {
+export function switchView(view: '3d' | 'tiles') {
   const url = new URL(location.href)
   url.searchParams.set('view', view)
   location.assign(url)
@@ -14,13 +15,16 @@ function switchView(view: '3d' | 'tiles') {
 /** Title, whose turn it is, and the game's buttons. `other` is the view the last button switches to; children are extra buttons before it. */
 export function TopBar({ shogi, other, children }: { shogi: Shogi; other: '3d' | 'tiles'; children?: ReactNode }) {
   const [musicMuted, toggleMusic] = useMusicMuted()
+  // On a phone held sideways the buttons fold away behind this one: see the landscape rules in index.css.
+  const [menu, setMenu] = useState(false)
   const { game } = shogi
   return (
-    <header className="hud top">
+    <header className={menu ? 'hud top menu-open' : 'hud top'}>
       <div>
         <h1>Shogi</h1>
         <p className={`status ${game.winner ?? game.turn}`} role="status">{shogi.status}</p>
       </div>
+      <button type="button" className="menu-toggle" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>{menu ? 'Close' : 'Menu'}</button>
       <div className="actions">
         <button type="button" aria-pressed={shogi.vsComputer} onClick={shogi.toggleComputer}>
           {shogi.vsComputer ? 'Playing the computer' : 'Two players'}
@@ -54,7 +58,7 @@ export function Detail({ shogi }: { shogi: Shogi }) {
           </div>
         </div>
       ) : (
-        <div className="detail">
+        <div className={info ? 'detail' : 'detail help'}>
           {info ? (
             <div className="detail-text">
               <h2>{info.name} <span className="romaji">{info.romaji}</span></h2>
