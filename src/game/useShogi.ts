@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PIECE_BY_ID, now, pieceInfo } from '../pieces/data'
 import type { PieceId, Side } from '../pieces/data'
-import { chooseAction } from './ai'
-import type { Action } from './ai'
+import type { Action, Difficulty } from './ai'
+import { askComputer, nextDifficulty, prepareComputer, saveDifficulty, savedDifficulty } from './opponent'
 import { applyDrop, applyMove, canPromote, inCheck, legalDrops, legalMoves, mustPromote, newGame, unitAt } from './rules'
 import type { Game as GameState, Square, Unit } from './rules'
 
@@ -37,6 +37,7 @@ export function useShogi(timing: (mover: Unit, distance: number, capture: boolea
   const [fallen, setFallen] = useState<Fallen[]>([])
   const [busy, setBusy] = useState(false)
   const [vsComputer, setVsComputer] = useState(true)
+  const [difficulty, setDifficulty] = useState<Difficulty>(savedDifficulty)
   const [last, setLast] = useState<{ uid: number; capture: boolean; dropped: boolean } | null>(null)
   const timers = useRef<number[]>([])
   const later = (fn: () => void, seconds: number) => { timers.current.push(window.setTimeout(fn, seconds * 1000)) }
@@ -78,12 +79,15 @@ export function useShogi(timing: (mover: Unit, distance: number, capture: boolea
   // the computer plays the blue army
   useEffect(() => {
     if (!vsComputer || game.turn !== 'gote' || game.winner || busy) return
-    const id = window.setTimeout(() => {
-      const action = chooseAction(game, 'gote')
+    return askComputer(game, 'gote', difficulty, (action, lacking) => {
+      // Nightmare could not load what it needs and played as hard: say so on the button, without forgetting the choice.
+      if (lacking) setDifficulty('hard')
       if (action) play(action)
-    }, 450)
-    return () => clearTimeout(id)
-  }, [game, busy, vsComputer]) // eslint-disable-line react-hooks/exhaustive-deps
+    })
+  }, [game, busy, vsComputer, difficulty]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the nightmare opponent's network starts downloading as soon as that level is on
+  useEffect(() => { if (vsComputer) prepareComputer(difficulty) }, [vsComputer, difficulty])
 
   function pickSquare(col: number, row: number) {
     if (!humanTurn || !selection) return
@@ -108,6 +112,9 @@ export function useShogi(timing: (mover: Unit, distance: number, capture: boolea
   const check = !game.winner && inCheck(game.units, game.turn)
   return {
     game, selection, selectedUnit, pending, fallen, last, vsComputer, humanTurn, targets, check,
+    /** How well the computer plays. A change takes effect from its next move. */
+    difficulty,
+    cycleDifficulty: () => { const next = nextDifficulty(difficulty); saveDifficulty(next); setDifficulty(next) },
     /** True while a move is being shown; input is held until it is over. */
     busy,
     pendingUnit: pending ? game.units.find((u) => u.uid === pending.uid)! : null,

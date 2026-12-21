@@ -172,8 +172,10 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .tiles .hud.top > div:first-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tiles .hud.top h1 { font-size: 21px; text-shadow: none; }
 .tiles .hud.top .status { margin: 0; padding: 5px 10px; font-size: 14px; }
-.tiles .hud.top .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
-.tiles .hud.top .actions button { padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+/* Two rows: the opponent and its level side by side, then the other three. */
+.tiles .hud.top .actions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: 100%; }
+.tiles .hud.top .actions button { grid-column: span 2; min-height: 38px; padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+.tiles .hud.top .actions button:nth-child(-n + 2) { grid-column: span 3; }
 .tiles .detail { padding: 10px 12px; gap: 10px; min-height: 92px; align-items: center; }
 .tiles .detail-text { flex-basis: 200px; }
 .tiles .detail h2 { font-size: 16px; }
@@ -229,8 +231,6 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .tiles .board-wrap { grid-column: 1; grid-row: 1 / -1; }
   .tiles .hud, .tiles .komadai { grid-column: 2; }
   .tiles .komadai { margin: 3px 10px; }
-  .tiles .hud.top .actions { grid-template-columns: repeat(2, 1fr); }
-  .tiles .hud.top .actions button { min-height: 38px; }
   .tiles .komadai { min-height: 46px; }
   .tiles .hud.bottom { min-height: 0; overflow-y: auto; justify-content: flex-start; }
   .tiles .detail { min-height: 0; }
