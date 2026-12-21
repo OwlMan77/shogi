@@ -1,6 +1,8 @@
 import { PIECE_BY_ID, pieceInfo } from '../pieces/data'
 import type { PieceId, Side } from '../pieces/data'
-import { canPromote, hand, legalDrops, legalMoves, mustPromote } from './rules'
+import { HALF, boardFeature, fill, handFeature, score as verdict, shift } from './network'
+import type { Network } from './network'
+import { applyDrop, applyMove, canPromote, hand, legalDrops, legalMoves, mustPromote } from './rules'
 import type { Game } from './rules'
 
 export type Action =
@@ -136,11 +138,46 @@ function generate(side: number, out: number[], capturesOnly: boolean): boolean {
   return false
 }
 
+// The nightmare opponent judges positions with a strong engine's network (network.ts) instead
+// of evaluate() below. Its accumulators are kept one pair for each move deep, so taking a
+// move back is only a step down the pile.
+let net: Network | null = null
+const pile = new Int16Array((STACK + 2) * HALF * 2)
+/** How many moves deep the board is from the position the search was given. */
+let top = 0
+
+/** Tells the network what the move is about to change. Called before the board is touched. */
+function follow(network: Network, m: number, side: number) {
+  const si = side === 1 ? 0 : 1
+  const from = moveFrom(m), to = moveTo(m)
+  const here = (top + 1) * HALF * 2
+  pile.copyWithin(here, top * HALF * 2, here)
+  top++
+  for (let view = 0; view < 2; view++) {
+    const at = here + view * HALF
+    if (from >= DROP) {
+      const kind = from - DROP
+      shift(network, pile, at, handFeature(view, si, kind, inHand[si * 7 + kind] - 1), -1)
+      shift(network, pile, at, boardFeature(view, side * (kind + 1), to), 1)
+      continue
+    }
+    const v = board[from], captured = board[to]
+    shift(network, pile, at, boardFeature(view, v, from), -1)
+    shift(network, pile, at, boardFeature(view, m >> 14 ? v + side * PROMOTED : v, to), 1)
+    if (captured) {
+      const kind = (Math.abs(captured) - 1) & 7
+      shift(network, pile, at, boardFeature(view, captured, to), -1)
+      shift(network, pile, at, handFeature(view, si, kind, inHand[si * 7 + kind]), 1)
+    }
+  }
+}
+
 /** Plays the move and returns what stood on the square it landed on. */
 function make(m: number, side: number): number {
   const si = side === 1 ? 0 : 1
   const from = moveFrom(m), to = moveTo(m)
   const captured = board[to]
+  if (net) follow(net, m, side)
   if (from >= DROP) {
     inHand[si * 7 + from - DROP]--
     board[to] = side * (from - DROP + 1)
@@ -154,6 +191,7 @@ function make(m: number, side: number): number {
 
 function unmake(m: number, side: number, captured: number) {
   const si = side === 1 ? 0 : 1
+  if (net) top--
   const from = moveFrom(m), to = moveTo(m)
   if (from >= DROP) {
     inHand[si * 7 + from - DROP]++
@@ -165,8 +203,9 @@ function unmake(m: number, side: number, captured: number) {
   if (captured) inHand[si * 7 + ((Math.abs(captured) - 1) & 7)]--
 }
 
-/** How good the position is for `side`: material, pieces closing on the enemy king, generals guarding their own. */
+/** How good the position is for `side`: what the network says if there is one, otherwise material, pieces closing on the enemy king, generals guarding their own. */
 function evaluate(side: number): number {
+  if (net) return verdict(net, pile, top * HALF * 2, side === 1 ? 0 : 1)
   const kingAt = [-1, -1]
   for (let sq = 0; sq < 81; sq++) {
     const v = board[sq]
@@ -313,7 +352,15 @@ function legalActions(game: Game, side: Side): Action[] {
   return actions
 }
 
-function setUp(game: Game) {
+/** The action as the search writes moves. */
+function encode(game: Game, a: Action): number {
+  const to = a.row * 9 + a.col
+  if (a.kind === 'drop') return (DROP + KIND[a.id]) | (to << 7)
+  const u = game.units.find((x) => x.uid === a.uid)!
+  return (u.row * 9 + u.col) | (to << 7) | (a.promote ? 1 << 14 : 0)
+}
+
+function setUp(game: Game, network: Network | null) {
   board.fill(0)
   inHand.fill(0)
   for (const u of game.units) {
@@ -325,15 +372,45 @@ function setUp(game: Game) {
   history[1].fill(0)
   killers.fill(0)
   visited = 0
+  net = network
+  top = 0
+  if (net) fill(net, pile, 0, board, inHand)
+}
+
+/** What the network makes of a position, for the side to move. For tests. */
+export function judge(game: Game, network: Network): number {
+  setUp(game, network)
+  return evaluate(game.turn === 'sente' ? 1 : -1)
+}
+
+/**
+ * Plays the actions on the search's own board, then says how far the accumulators kept up
+ * along the way have strayed from ones built afresh: 0 if they agree. For tests.
+ */
+export function drift(game: Game, network: Network, actions: Action[]): number {
+  setUp(game, network)
+  for (const a of actions) {
+    make(encode(game, a), game.turn === 'sente' ? 1 : -1)
+    // A game is longer than the search is ever deep: keep only the latest pair, at the bottom.
+    pile.copyWithin(0, top * HALF * 2, (top + 1) * HALF * 2)
+    top = 0
+    game = a.kind === 'drop' ? applyDrop(game, game.turn, a.id, a.col, a.row).game : applyMove(game, a.uid, a.col, a.row, a.promote)
+  }
+  const fresh = new Int16Array(HALF * 2)
+  fill(network, fresh, 0, board, inHand)
+  let worst = 0
+  for (let i = 0; i < HALF * 2; i++) worst = Math.max(worst, Math.abs(fresh[i] - pile[i]))
+  return worst
 }
 
 export interface Thought { action: Action | null; depth: number; positions: number }
 
 /**
  * The best action found for `side` in `ms` milliseconds, looking one move deeper at a time
- * until the time runs out. A slower device simply sees less far ahead.
+ * until the time runs out. A slower device simply sees less far ahead. Given the engine's
+ * `network`, positions are judged by it; without, by material and where the pieces stand.
  */
-export function think(game: Game, side: Side, ms: number): Thought {
+export function think(game: Game, side: Side, ms: number, network: Network | null = null): Thought {
   const actions = legalActions(game, side)
   if (actions.length < 2) return { action: actions[0] ?? null, depth: 0, positions: 0 }
   // Shuffled, with a small private bonus each, so that equal moves are not always chosen the same way.
@@ -342,14 +419,9 @@ export function think(game: Game, side: Side, ms: number): Thought {
     ;[actions[i], actions[j]] = [actions[j], actions[i]]
   }
   const bonus = actions.map(() => Math.floor(Math.random() * VARIETY))
-  setUp(game)
+  setUp(game, network)
   const s = side === 'sente' ? 1 : -1
-  const moves = actions.map((a) => {
-    const to = a.row * 9 + a.col
-    if (a.kind === 'drop') return (DROP + KIND[a.id]) | (to << 7)
-    const u = game.units.find((x) => x.uid === a.uid)!
-    return (u.row * 9 + u.col) | (to << 7) | (a.promote ? 1 << 14 : 0)
-  })
+  const moves = actions.map((a) => encode(game, a))
   // Captures first for the first pass; afterwards the best move of each pass leads the next.
   const first: number[] = []
   rank(moves, first, s, 0)

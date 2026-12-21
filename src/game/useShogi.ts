@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { PIECE_BY_ID, now, pieceInfo } from '../pieces/data'
 import type { PieceId, Side } from '../pieces/data'
 import type { Action, Difficulty } from './ai'
-import { askComputer, nextDifficulty, saveDifficulty, savedDifficulty } from './opponent'
+import { askComputer, nextDifficulty, prepareComputer, saveDifficulty, savedDifficulty } from './opponent'
 import { applyDrop, applyMove, canPromote, inCheck, legalDrops, legalMoves, mustPromote, newGame, unitAt } from './rules'
 import type { Game as GameState, Square, Unit } from './rules'
 
@@ -79,8 +79,15 @@ export function useShogi(timing: (mover: Unit, distance: number, capture: boolea
   // the computer plays the blue army
   useEffect(() => {
     if (!vsComputer || game.turn !== 'gote' || game.winner || busy) return
-    return askComputer(game, 'gote', difficulty, (action) => { if (action) play(action) })
+    return askComputer(game, 'gote', difficulty, (action, lacking) => {
+      // Nightmare could not load what it needs and played as hard: say so on the button, without forgetting the choice.
+      if (lacking) setDifficulty('hard')
+      if (action) play(action)
+    })
   }, [game, busy, vsComputer, difficulty]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the nightmare opponent's network starts downloading as soon as that level is on
+  useEffect(() => { if (vsComputer) prepareComputer(difficulty) }, [vsComputer, difficulty])
 
   function pickSquare(col: number, row: number) {
     if (!humanTurn || !selection) return

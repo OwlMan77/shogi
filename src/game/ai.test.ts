@@ -4,6 +4,7 @@ import { DIFFICULTIES, chooseAction } from './ai'
 import type { Action } from './ai'
 import { applyDrop, applyMove, inCheck, legalDrops, legalMoves, newGame } from './rules'
 import type { Game, Unit } from './rules'
+import { net } from './network.fixture'
 
 let uid = 100
 const u = (id: PieceId, side: Side, col: number, row: number, extra: Partial<Unit> = {}): Unit =>
@@ -21,16 +22,16 @@ const play = (game: Game, a: Action) =>
 describe.each(DIFFICULTIES)('the %s opponent', (difficulty) => {
   it('plays a legal move for either army from the opening', () => {
     const g = newGame()
-    expect(isLegal(g, chooseAction(g, 'sente', difficulty, 50)!)).toBe(true)
+    expect(isLegal(g, chooseAction(g, 'sente', difficulty, 50, net)!)).toBe(true)
     const reply = { ...g, turn: 'gote' as Side }
-    expect(isLegal(reply, chooseAction(reply, 'gote', difficulty, 50)!)).toBe(true)
+    expect(isLegal(reply, chooseAction(reply, 'gote', difficulty, 50, net)!)).toBe(true)
   })
 
   it('gets out of check', () => {
     // The gote king is attacked down the file by a rook and must step aside or block.
     const g = pos([u('K', 'gote', 4, 8), u('G', 'gote', 0, 8), u('R', 'sente', 4, 3), u('K', 'sente', 4, 0), u('P', 'gote', 0, 0, { inHand: true })])
     expect(inCheck(g.units, 'gote')).toBe(true)
-    const a = chooseAction(g, 'gote', difficulty, 50)!
+    const a = chooseAction(g, 'gote', difficulty, 50, net)!
     expect(isLegal(g, a)).toBe(true)
     expect(inCheck(play(g, a).units, 'gote')).toBe(false)
   })
@@ -38,13 +39,13 @@ describe.each(DIFFICULTIES)('the %s opponent', (difficulty) => {
   it('delivers checkmate when it is one move away', () => {
     // Sente's king is in the corner; a gold dropped in front of it, backed by the pawn, is mate.
     const g = pos([u('K', 'sente', 0, 0), u('P', 'gote', 0, 2), u('K', 'gote', 8, 8), u('G', 'sente', 0, 0, { side: 'gote', inHand: true })])
-    const after = play(g, chooseAction(g, 'gote', difficulty, 50)!)
+    const after = play(g, chooseAction(g, 'gote', difficulty, 50, net)!)
     expect(after.winner).toBe('gote')
   })
 
   it('has nothing to play once the game is lost', () => {
     const g = pos([u('K', 'gote', 0, 8), u('G', 'sente', 0, 7), u('P', 'sente', 0, 6), u('K', 'sente', 8, 0)])
-    expect(chooseAction(g, 'gote', difficulty, 50)).toBeNull()
+    expect(chooseAction(g, 'gote', difficulty, 50, net)).toBeNull()
   })
 })
 

@@ -1,4 +1,5 @@
 import type { PieceId, Side } from '../pieces/data'
+import type { Network } from './network'
 import { applyDrop, applyMove, canPromote, hand, inCheck, legalDrops, legalMoves, other, unitAt } from './rules'
 import type { Game } from './rules'
 import { think } from './search'
@@ -7,12 +8,12 @@ import type { Action } from './search'
 export type { Action }
 
 /** How well the computer plays. */
-export type Difficulty = 'easy' | 'normal' | 'hard'
-export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard']
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare'
+export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare']
 export const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.includes(v as Difficulty)
 
-/** How long the hard opponent may think about a move, in milliseconds. */
-export const THINKING_MS = 700
+/** How long the searching opponents may think about a move, in milliseconds. */
+export const THINKING_MS = { hard: 700, nightmare: 1200 }
 
 const VALUE: Record<PieceId, number> = { P: 1, L: 3, N: 3, S: 5, G: 6, B: 8, R: 10, K: 1000 }
 
@@ -23,11 +24,19 @@ const VALUE: Record<PieceId, number> = { P: 1, L: 3, N: 3, S: 5, G: 6, B: 8, R: 
  *   whether its own piece is safe where it lands.
  * - normal: looks one move ahead, likes captures, promotions and checks, and dislikes
  *   leaving a piece where it can be taken.
- * - hard: searches several moves ahead for `thinkingMs` (see search.ts). This one takes
- *   time, so screens ask for it through opponent.ts, which keeps it off the main thread.
+ * - hard: searches several moves ahead for `thinkingMs`, judging positions by material and
+ *   where the pieces stand (search.ts).
+ * - nightmare: the same search, given longer, judging positions with the evaluation network
+ *   of a strong engine (network.ts), which has to be passed in. Without it, this is hard.
+ *   The network sees far more in a position than material does, though it is slower to ask,
+ *   so nightmare looks a little less far ahead than hard and still beats it every time.
+ *
+ * The last two take time, so screens ask for them through opponent.ts, which keeps the
+ * thinking off the main thread and fetches the network.
  */
-export function chooseAction(game: Game, side: Side, difficulty: Difficulty = 'normal', thinkingMs = THINKING_MS): Action | null {
-  if (difficulty === 'hard') return think(game, side, thinkingMs).action
+export function chooseAction(game: Game, side: Side, difficulty: Difficulty = 'normal', thinkingMs?: number, network: Network | null = null): Action | null {
+  if (difficulty === 'nightmare' && network) return think(game, side, thinkingMs ?? THINKING_MS.nightmare, network).action
+  if (difficulty === 'hard' || difficulty === 'nightmare') return think(game, side, thinkingMs ?? THINKING_MS.hard).action
   return glance(game, side, difficulty === 'easy')
 }
 

@@ -11,9 +11,11 @@ carrying its kanji on a back banner. Play the computer or a friend on the same s
 
 - **The full game.** Every piece and its promotion, drops from the reserves, check and
   checkmate. Red (sente) moves first; the computer plays Blue.
-- **Three levels of opponent.** Easy takes what it sees and guards nothing. Normal looks one
+- **Four levels of opponent.** Easy takes what it sees and guards nothing. Normal looks one
   move ahead and keeps its pieces safe. Hard searches several moves ahead for most of a
-  second. The Level button changes it at any time, and the choice is remembered.
+  second. Nightmare searches the same way but judges what it finds with the evaluation
+  network of a strong shogi engine. The Level button changes it at any time, and the choice is
+  remembered.
 - **A 3D battlefield.** Animated characters walk to their squares and strike down what they
   capture. Drag to turn the camera, scroll or pinch to zoom.
 - **A painted look.** One button redraws the scene in the manner of an Edo painting on silk:
@@ -66,17 +68,23 @@ board are separate chunks, so the tile board never downloads the 3D engine.
 
 | Where | What |
 |---|---|
-| `src/game/` | The rules, the computer opponent (`ai.ts`, and `search.ts` for the hard level, which thinks in a worker), and `useShogi`, the game as both screens see it |
+| `src/game/` | The rules, the computer opponent (`ai.ts`; `search.ts` and `network.ts` for the hard and nightmare levels, which think in a worker), and `useShogi`, the game as both screens see it |
 | `src/Game.tsx` | The 3D battlefield |
 | `src/TileGame.tsx` | The tile board |
 | `src/Hud.tsx` | The top bar and detail panel both screens share |
 | `src/pieces/` | The characters: models, animation, banners, team colours |
 | `src/scene/` | The field and scenery, the painted look, and the pacing of frames, shadows and resolution |
-| `scripts/` | Model generation and optimisation, and the music loop |
+| `scripts/` | Model generation and optimisation, the music loop, and the extraction of the nightmare opponent's network |
 
 The characters were generated with Tripo and then simplified and compressed; the process is
 written up in [docs/character-pipeline.md](docs/character-pipeline.md). Generating new ones
 needs an API key in `.env` (see `.env.example`). Playing and building the game do not.
+
+The nightmare opponent's network is SuishoPetite, taken from a build of the YaneuraOu engine
+and distributed under the GPL, version 3. Only the network is used: the search around it is
+this game's own, and none of the engine's program is included. It is fetched the first time
+that level is chosen (about 400 kB compressed), so the other levels never download it. See
+[src/assets/engine/README.md](src/assets/engine/README.md).
 
 To keep an integrated GPU cool, the battlefield draws at 30 frames a second while the board
 is at rest, redraws shadows only when something moves, and lowers its resolution a step at
