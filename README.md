@@ -11,6 +11,9 @@ carrying its kanji on a back banner. Play the computer or a friend on the same s
 
 - **The full game.** Every piece and its promotion, drops from the reserves, check and
   checkmate. Red (sente) moves first; the computer plays Blue.
+- **Three levels of opponent.** Easy takes what it sees and guards nothing. Normal looks one
+  move ahead and keeps its pieces safe. Hard searches several moves ahead for most of a
+  second. The Level button changes it at any time, and the choice is remembered.
 - **A 3D battlefield.** Animated characters walk to their squares and strike down what they
   capture. Drag to turn the camera, scroll or pinch to zoom.
 - **A painted look.** One button redraws the scene in the manner of an Edo painting on silk:
@@ -41,7 +44,7 @@ npm run dev        # http://localhost:5173
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` | Type-check and build into `dist/` |
-| `npm test` | Tests of the rules |
+| `npm test` | Tests of the rules and the computer opponent |
 | `npm run lint` | Lint |
 | `npm run optimize-models` | Compress the character models |
 | `npm run simplify-models` | Reduce the models' triangle counts (`-- --dry` to preview) |
@@ -63,7 +66,7 @@ board are separate chunks, so the tile board never downloads the 3D engine.
 
 | Where | What |
 |---|---|
-| `src/game/` | The rules, the computer opponent, and `useShogi`, the game as both screens see it |
+| `src/game/` | The rules, the computer opponent (`ai.ts`, and `search.ts` for the hard level, which thinks in a worker), and `useShogi`, the game as both screens see it |
 | `src/Game.tsx` | The 3D battlefield |
 | `src/TileGame.tsx` | The tile board |
 | `src/Hud.tsx` | The top bar and detail panel both screens share |

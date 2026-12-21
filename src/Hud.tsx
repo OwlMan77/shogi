@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { PIECE_BY_ID } from './pieces/data'
 import { inPromotionZone } from './game/rules'
+import { DIFFICULTY_NAME } from './game/opponent'
 import type { Shogi } from './game/useShogi'
 import { useMusicMuted } from './music'
 
@@ -28,6 +29,9 @@ export function TopBar({ shogi, other, children }: { shogi: Shogi; other: '3d' |
       <div className="actions">
         <button type="button" aria-pressed={shogi.vsComputer} onClick={shogi.toggleComputer}>
           {shogi.vsComputer ? 'Playing the computer' : 'Two players'}
+        </button>
+        <button type="button" className="level" disabled={!shogi.vsComputer} onClick={shogi.cycleDifficulty}>
+          Level: {DIFFICULTY_NAME[shogi.difficulty]}
         </button>
         <button type="button" onClick={shogi.restart}>New battle</button>
         <button type="button" aria-pressed={!musicMuted} onClick={toggleMusic}>
